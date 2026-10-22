@@ -98,7 +98,7 @@ FETCH_WRAPPER="${BUILD_LIBRARY_DIR}/portage/bin/fetch-wrapper"
 
 # Generally there isn't any need to add packages to @world by default.
 # You can use --select to override this.
-EMERGE_DEFAULT_OPTS="--verbose --oneshot"
+EMERGE_DEFAULT_OPTS="--verbose --oneshot --cycle-break=y"
 
 # Allow the user to override or define additional settings.
 source "/etc/portage/make.conf.user"
