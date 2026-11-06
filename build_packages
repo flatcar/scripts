@@ -24,6 +24,8 @@ DEFINE_boolean getbinpkg "${FLAGS_TRUE}" \
   "Download binary packages from remote repository."
 DEFINE_string getbinpkgver "" \
   "Use binary packages from a specific version."
+DEFINE_string getbinpkg_exclude "" \
+  "Exclude these remote binary packages."
 DEFINE_boolean workon "${FLAGS_TRUE}" \
   "Automatically rebuild updated flatcar-workon packages."
 DEFINE_boolean fetchonly "${FLAGS_FALSE}" \
@@ -83,6 +85,9 @@ if [[ "${FLAGS_usepkgonly}" -eq "${FLAGS_TRUE}" ]]; then
   FLAGS_workon="${FLAGS_FALSE}"
 fi
 
+# Regenerating the package cache now will probably save time later.
+pmaint regen --threads "${NUM_JOBS}"
+
 # Before we can run any tools, we need to update chroot or setup_board.
 UPDATE_ARGS=( --regen_configs )
 if [ "${FLAGS_usepkg}" -eq "${FLAGS_TRUE}" ]; then
@@ -129,6 +134,25 @@ fi
 
 EMERGE_CMD+=( ${EXTRA_BOARD_FLAGS} )
 
+if [[ "${FLAGS_rebuild}" -eq "${FLAGS_TRUE}" ]]; then
+  EMERGE_FLAGS+=( --rebuild-if-unbuilt )
+
+  # If coreos-kernel needs to be rebuilt, which is somewhat likely, then a
+  # remote coreos-modules binpkg cannot be reused because of the module signing
+  # key. Unfortunately, there is no way to tell Portage this, short of copying
+  # all of coreos-kernel's dependencies to coreos-modules, so we have to rebuild
+  # both of these heavy packages unconditionally.
+  #
+  # By extension, we cannot reuse remote binpkgs for any out-of-tree modules.
+  # Rebuilding coreos-kernel would trigger this, but only within the same
+  # Portage invocation. These packages are generally built separately for
+  # sysexts, so explicitly exclude the list of packages gathered here.
+  FLAGS_getbinpkg_exclude+="
+    sys-kernel/coreos-modules
+    $(PORTAGE_CONFIGROOT="${BOARD_ROOT}" qdepends --root / -QtdqqF '%{CATEGORY}/%{PN}' virtual/linux-sources | sort -u)
+  "
+fi
+
 if [[ "${FLAGS_usepkg}" -eq "${FLAGS_TRUE}" ]]; then
   # Use binary packages. Include all build-time dependencies,
   # so as to avoid unnecessary differences between source
@@ -144,6 +168,9 @@ if [[ "${FLAGS_usepkg}" -eq "${FLAGS_TRUE}" ]]; then
   fi
   if [[ "${FLAGS_getbinpkg}" -eq "${FLAGS_TRUE}" ]]; then
       EMERGE_FLAGS+=( --getbinpkg )
+      if [[ -n "${FLAGS_getbinpkg_exclude}"  ]]; then
+        EMERGE_FLAGS+=("--getbinpkg-exclude=${FLAGS_getbinpkg_exclude}")
+      fi
   fi
   if [[ -n "${FLAGS_usepkg_exclude}"  ]]; then
     EMERGE_FLAGS+=("--usepkg-exclude=${FLAGS_usepkg_exclude}")
@@ -152,10 +179,6 @@ fi
 
 EMERGE_FLAGS+=( "--jobs=${NUM_JOBS}" )
 REBUILD_FLAGS+=( "--jobs=${NUM_JOBS}" )
-
-if [[ "${FLAGS_rebuild}" -eq "${FLAGS_TRUE}" ]]; then
-  EMERGE_FLAGS+=( --rebuild-if-unbuilt )
-fi
 
 if [[ "${FLAGS_debug_emerge}" -eq "${FLAGS_TRUE}" ]]; then
   EMERGE_FLAGS+=( --debug )
