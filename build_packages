@@ -22,6 +22,8 @@ DEFINE_string usepkg_exclude "" \
   "Exclude these binary packages."
 DEFINE_boolean getbinpkg "${FLAGS_TRUE}" \
   "Download binary packages from remote repository."
+DEFINE_boolean getbinpkg_exclude "" \
+  "Exclude these remote binary packages."
 DEFINE_string getbinpkgver "" \
   "Use binary packages from a specific version."
 DEFINE_boolean workon "${FLAGS_TRUE}" \
@@ -144,6 +146,9 @@ if [[ "${FLAGS_usepkg}" -eq "${FLAGS_TRUE}" ]]; then
   fi
   if [[ "${FLAGS_getbinpkg}" -eq "${FLAGS_TRUE}" ]]; then
       EMERGE_FLAGS+=( --getbinpkg )
+      if [[ -n "${FLAGS_getbinpkg_exclude}"  ]]; then
+        EMERGE_FLAGS+=("--getbinpkg-exclude=${FLAGS_getbinpkg_exclude}")
+      fi
   fi
   if [[ -n "${FLAGS_usepkg_exclude}"  ]]; then
     EMERGE_FLAGS+=("--usepkg-exclude=${FLAGS_usepkg_exclude}")
