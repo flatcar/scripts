@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Each oem-<flavor> profile describes a whole image (Output=, FLATCAR_VM_TYPE,
+# ROOT size); combined they'd silently merge into one broken image.
+set -euo pipefail
+
+config="$(cat)"
+mapfile -t oems < <(jq -r '.Profiles[] | select(startswith("oem-"))' <<<"${config}")
+if (( ${#oems[@]} > 1 )); then
+    echo "mkosi.configure: only one oem-* profile per build, got: ${oems[*]}." \
+         "Build them one at a time, e.g. for p in ${oems[*]}; do mkosi -f --profile \"\$p\" build; done" >&2
+    exit 1
+fi
+
+# The ESP's FAT volume ID (32 bits): grub_install bakes it into the signed core
+# image before repart formats the ESP. Derived from Seed= like repart's UUIDs:
+# a fixed seed reproduces it, mkosi's default seed is random per run.
+esp_id="$(jq -r '.Environment.FLATCAR_ESP_FS_UUID // empty' <<<"${config}")"
+if [[ -z "${esp_id}" ]]; then
+    seed="$(jq -r '.Seed' <<<"${config}")"
+    esp_id="$(printf '%s:esp-fs-uuid' "${seed}" | sha256sum | cut -c1-8)"
+    esp_id="${esp_id:0:4}-${esp_id:4:4}"
+fi
+[[ "${esp_id}" =~ ^[0-9a-f]{4}-[0-9a-f]{4}$ ]] ||
+    { echo "mkosi.configure: FLATCAR_ESP_FS_UUID=${esp_id} must look like 1a2b-3c4d" >&2; exit 1; }
+jq --arg id "${esp_id}" '.Environment += {
+    FLATCAR_ESP_FS_UUID: $id,
+    SYSTEMD_REPART_MKFS_OPTIONS_VFAT: ("-i " + ($id | sub("-"; "")))
+}' <<<"${config}"
