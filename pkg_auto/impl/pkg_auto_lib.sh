@@ -2793,6 +2793,8 @@ function check_for_stale_accept_keywords() {
                            AKBE_OP_IDX cfsak_op \
                            AKBE_VERSION_IDX cfsak_version
         pkg_debug "op: ${cfsak_op}, version: ${cfsak_version}"
+        # checking equal here, because consistency checks would
+        # already remove an entry for a lower version
         if [[ ${cfsak_op} = '=' && ${cfsak_version} = "${version}" ]]; then
             # stale entry, to be removed
             pkg_debug "adding entry 'r ${qpkg}' to ak-ops"
