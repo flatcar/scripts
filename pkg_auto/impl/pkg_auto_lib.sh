@@ -2757,32 +2757,47 @@ function check_for_stale_accept_keywords() {
             fi
         fi
     done
+    if [[ pkg_debug_enabled ]]; then
+        local state_str
+        if [[ state -eq s_stable ]]; then state_str='stable'
+        elif [[ state -eq s_unstable ]]; then state_str='unstable'
+        else state_str='unknown'
+        fi
+        pkg_debug "accept keywords state for ${qpkg} ${version}: ${state_str}"
+    fi
 
     local cfsak_entry_var_name
     accept_keywords_get "${ak_var_name}" "${qpkg}" cfsak_entry_var_name
+    pkg_debug "accept keywords entry name: ${cfsak_entry_var_name@Q}"
     if [[ -z ${cfsak_entry_var_name} && state -ne s_stable ]]; then
         # this probably is a one-arch-only package, ignore it
+        pkg_debug "no entry, not stable, early return (one-arch pkg?)"
         return 0
     fi
     if [[ state -eq s_stable ]]; then
         if [[ -z ${cfsak_entry_var_name} ]]; then
             # nothing to do, stable package, no accept keywords entry
+            pkg_debug "stable, no entry in accept keywords, early return"
             return 0
         fi
         local cfsak_op cfsak_version
         get_struct_members "${cfsak_entry_var_name}" \
                            AKBE_OP_IDX cfsak_op \
                            AKBE_VERSION_IDX cfsak_version
+        pkg_debug "op: ${cfsak_op}, version: ${cfsak_version}"
         if [[ ${cfsak_op} = '=' && ${cfsak_version} = "${version}" ]]; then
             # stale entry, to be removed
+            pkg_debug "adding entry 'r ${qpkg}' to ak-ops"
             echo "r ${qpkg}" >>"${accept_keywords_ops_file}"
         fi
     else
         local cfsak_kw
         get_struct_members "${cfsak_entry_var_name}" \
                            AKBE_KEYWORDS_IDX cfsak_kw
+        pkg_debug "keywords: ${cfsak_kw@Q}"
         if [[ state -eq s_unstable && -n ${cfsak_kw} ]]; then
             # update entry to drop keywords
+            pkg_debug "adding entry 'u ${qpkg} z kw' to ak-ops"
             echo "u ${qpkg} z kw" >>"${accept_keywords_ops_file}"
         elif [[ state -eq s_unknown && ${cfsak_kw} != '**' ]]; then
             # TODO: demote to pkg warnings?
