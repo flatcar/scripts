@@ -4,6 +4,9 @@ set -euo pipefail
 eval "set -- $1"
 "${@}"
 
+# EBUILD being unset indicates something other than a distfile, e.g. a binpkg.
+[[ -z ${EBUILD-} ]] && exit
+
 # Don't mirror restricted distfiles. This doesn't check mirror+ overrides, but
 # Flatcar will almost certainly never encounter one.
 for value in ${RESTRICT}; do
