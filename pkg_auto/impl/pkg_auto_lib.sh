@@ -3299,7 +3299,7 @@ function handle_package_changes() {
         for file in developer-warnings warnings manual-work-needed; do
             paths+=( "${pkg_job_dir}/warnings/${file}" )
         done
-        for file in summary_stubs changelog_stubs; do
+        for file in summary_stubs changelog_stubs ak-ops; do
             paths+=( "${pkg_job_dir}/updates/${file}" )
         done
         paths+=( "${pkg_job_dir}/used-licenses" "${pkg_job_dir}/used-eclasses" )
@@ -3613,10 +3613,10 @@ function handle_package_changes() {
                     *) fail "unknown accept keywords operation ${ak_op_fields[*]@Q}";;
                 esac
             done <"${pkg_job_dir}/updates/ak-ops"
-            rm -f "${pkg_job_dir}/updates/ak-ops"
         fi
         for file in "${pkg_job_dir}/updates/"*; do
             basename_out "${file}" hpc_filename
+            if [[ ${hpc_filename} = 'ak-ops' ]]; then continue; fi
             if [[ -f ${file} ]]; then
                 cat "${file}" >>"${REPORTS_DIR}/updates/${hpc_filename}"
             elif [[ -d ${file} ]]; then
