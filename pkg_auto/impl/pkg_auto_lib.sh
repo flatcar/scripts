@@ -4603,7 +4603,7 @@ function handle_gentoo_sync() {
         esac
     done
 
-    if ! accept_keywords_is_modified hgs_ak; then
+    if accept_keywords_is_modified hgs_ak; then
         write_and_commit_accept_keywords hgs_ak "${NEW_STATE}" "${COREOS_OVERLAY_SUFFIX}" "${ak_in_repo_path}"
     fi
 
