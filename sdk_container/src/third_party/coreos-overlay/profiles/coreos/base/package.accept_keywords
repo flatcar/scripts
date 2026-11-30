@@ -85,7 +85,6 @@ dev-cpp/azure-security-keyvault-keys
 =dev-lang/swig-4.3.1
 =dev-libs/cowsql-1.15.9 ~arm64
 =dev-libs/ding-libs-0.6.2-r1 ~arm64
-=dev-libs/glib-2.88.4
 =dev-libs/jose-14
 
 # To address security issues.
