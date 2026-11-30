@@ -9,6 +9,9 @@ BRANDING_OS_BUG_REPORT_URL="https://issues.flatcar.org"
 BRANDING_OS_SUPPORT_URL="https://groups.google.com/forum/#!forum/flatcar-linux-user"
 BRANDING_OS_PRETTY_NAME="" # Set blank to override "Gentoo Linux" but set dynamically from BRANDING_OS_VERSION.
 
+# Accept package if it got stabilized on any of those arches.
+ACCEPT_KEYWORDS="amd64 arm64"
+
 # ChromeOS-specific: TESTS USE_EXPAND for autotest
 USE_EXPAND="${USE_EXPAND} TESTS"
 
