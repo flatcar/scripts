@@ -99,7 +99,7 @@ sys-apps/azure-vm-utils
 
 # No arm64 keyword.
 =sys-boot/mokutil-0.7.2 **
-=sys-cluster/ipvsadm-1.31-r1 **
+=sys-cluster/ipvsadm-1.31-r1
 
 # Chewi maintains edk2 in Gentoo, and we generally want the latest.
 sys-firmware/edk2-bin
