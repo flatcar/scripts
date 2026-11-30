@@ -26,9 +26,6 @@
 # Masked (experimental) in Gentoo
 =app-containers/incus-7.5.1
 
-# Keep versions on both arches in sync.
-=app-containers/lxc-7.0.0-r1
-
 # For podman 6.x
 =app-containers/netavark-2.1*
 
@@ -49,17 +46,11 @@
 # latest version of the package with the unstable keywords.
 app-crypt/azure-keyvault-pkcs11
 
-# Needed by arm64-native SDK
-=app-crypt/ccid-1.6.1
-
 # Needed to address a bunch of GHSA issues.
 =app-crypt/tpm2-tools-5.8
 
 # No stable keywords yet because it's new.
 =app-emulation/open-vmdk-0.3.12
-
-# Keep versions on both arches in sync.
-=app-emulation/qemu-guest-agent-10.2.2
 
 # Packages are in Gentoo but not expected to be used outside Flatcar, so they
 # are generally never stabilised. Thus an unusual form is used to pick up the
@@ -72,33 +63,19 @@ dev-cpp/azure-security-keyvault-keys
 # To pick up latest 3.5 version Gentoo has.
 =dev-db/etcd-3.5*
 
-# Keep versions on both arches in sync.
-=dev-libs/cowsql-1.15.9
-=dev-libs/ding-libs-0.6.2-r1
-=dev-libs/jose-14
-
 # The only available ebuild (from GURU) has ~amd64 and no keyword for arm64 yet.
 =dev-libs/luksmeta-9-r1 **
 
 # It pulls security fixes.
 =dev-libs/openssl-3.6.5
 
-# Keep versions on both arches in sync.
-=dev-libs/raft-0.22.1
-
 # Used to be in sdk target profile, unversioned, so pinning it to a
 # version used at a time of the move. Needed for building signed
 # sysexts with systemd-repart
 =dev-libs/xxhash-0.8.3-r2
 
-# No arm64 keyword in package.
-=dev-util/bsdiff-4.3-r4 **
-
 # Catalyst currently has no stable versions.
 dev-util/catalyst
-
-# Keep versions on both arches in sync.
-=net-firewall/conntrack-tools-1.4.9
 
 # Needed to address CVE-2026-12505.
 =net-fs/cifs-utils-7.6-r1
@@ -106,17 +83,10 @@ dev-util/catalyst
 # Needed to address CVE-2025-59777, CVE-2025-62689.
 =net-libs/libmicrohttpd-1.0.5
 
-# Keep versions on both arches in sync.
-=net-libs/libnetfilter_cthelper-1.0.1-r1
-=net-libs/libnetfilter_cttimeout-1.0.1
-
 # Packages are in Gentoo but not expected to be used outside Flatcar, so they
 # are generally never stabilised. Thus an unusual form is used to pick up the
 # latest version of the package with the unstable keywords.
 sys-apps/azure-vm-utils
-
-# Keep versions on both arches in sync.
-=sys-apps/bubblewrap-0.13.0
 
 # To address CVE-2026-40553, CVE-2026-40467, CVE-2026-40468.
 =sys-apps/gawk-5.4.1-r1
@@ -124,20 +94,8 @@ sys-apps/azure-vm-utils
 # Needed for cross fixes.
 =sys-apps/groff-1.25.0
 
-# Keep versions on both arches in sync.
-=sys-apps/zram-generator-1.2.1
-=sys-auth/sssd-2.13.2
-=sys-block/thin-provisioning-tools-1.3.4
-=sys-boot/mokutil-0.7.2 **
-
-# Enable ipvsadm for arm64.
-=sys-cluster/ipvsadm-1.31-r1
-
 # Chewi maintains edk2 in Gentoo, and we generally want the latest.
 sys-firmware/edk2-bin
 
 # To address security issues.
 =sys-firmware/intel-microcode-20260812_p20260813
-
-# Keep versions on both arches in sync.
-=sys-fs/lxcfs-7.0.0
