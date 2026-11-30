@@ -6,7 +6,7 @@ eval "set -- $1"
 
 # Don't mirror restricted distfiles. This doesn't check mirror+ overrides, but
 # Flatcar will almost certainly never encounter one.
-for value in ${RESTRICT}; do
+for value in ${RESTRICT-}; do
 	[[ ${value} == mirror ]] && exit
 done
 
