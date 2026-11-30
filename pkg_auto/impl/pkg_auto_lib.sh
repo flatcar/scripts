@@ -152,6 +152,10 @@ update_accept_keywords_from_sdk_reports() {
     # shellcheck source=for-shellcheck/globals
     source "${WORKDIR}/globals"
 
+    # TODO: remove this function, ACCEPT_KEYWORDS="amd64 arm64" in
+    # base profiles already ensures that packages are kept in sync.
+    return 0
+
     local to_update="${WORKDIR}/pkg-reports/new/accept-keywords-to-add"
 
     if [[ ! -s ${to_update} ]]; then
@@ -1788,7 +1792,11 @@ function consistency_check_for_package() {
             pkg_debug "${s} is a common slot for ${ccfp_profile_1} and ${ccfp_profile_2}"
             common_slots+=( "${s}" )
             if [[ ${v1} != "${v2}" ]]; then
-                if [[ -n ${ak_var_name} ]]; then
+                # TODO: probably remove it - ACCEPT_KEYWORDS="amd64
+                # arm64" should already ensure that packages are in
+                # sync between arches. If they still are not, warn
+                # about it instead.
+                if [[ 1 -ne 1 && -n ${ak_var_name} ]]; then
                     gentoo_ver_cmp_out "${v1}" "${v2}" ccfp_cmp_res
                     if [[ ccfp_cmp_res -eq GV_LT ]]; then
                         v_for_ak=${v2}
