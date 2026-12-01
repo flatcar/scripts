@@ -1,0 +1,2 @@
+EGIT_OVERRIDE_REPO_PROJ_PORTAGE="https://github.com/mattst88/portage.git"
+EGIT_OVERRIDE_BRANCH_PROJ_PORTAGE="binpkg-merge-wait"
