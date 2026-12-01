@@ -183,3 +183,6 @@ sys-firmware/edk2-bin
 
 # rsync 3.5.0 needs it
 =virtual/acl-2.4.0
+
+# Testing Portage.
+=sys-apps/portage-9999 **
