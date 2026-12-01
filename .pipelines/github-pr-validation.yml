@@ -27,7 +27,7 @@ pr:
       - release/*
   paths:
     exclude:
-      - '**/*.md'
+      - '*.md'
       - 'acl/docs/**'
 
 resources:
