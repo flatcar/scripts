@@ -9,6 +9,8 @@
 # Azure builds run IPE audit validation with ephemeral signing on both         #
 # architectures, with signed /usr roots on aclmain. QEMU is unchanged.         #
 # Manual and automatic runs use the same fixed settings.                      #
+# PRs changing only Markdown or acl/docs files skip automatic validation.      #
+# Mixed code/docs PRs still build; manual runs remain available.               #
 #                                                                               #
 # Security:                                                                     #
 #   - Fork PRs do NOT get secrets by default (ADO default behavior)             #
@@ -23,6 +25,10 @@ pr:
     include:
       - aclmain
       - release/*
+  paths:
+    exclude:
+      - '**/*.md'
+      - 'acl/docs/**'
 
 resources:
   repositories:
