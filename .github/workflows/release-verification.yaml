@@ -1,0 +1,27 @@
+name: Release verification tooling
+
+on:
+  pull_request:
+    paths:
+      - '.github/skills/publish-acl-release/**'
+      - '.github/workflows/release-verification.yaml'
+      - 'build_library/rpm/generate_package_manifest.py'
+  push:
+    branches: [aclmain]
+    paths:
+      - '.github/skills/publish-acl-release/**'
+      - '.github/workflows/release-verification.yaml'
+      - 'build_library/rpm/generate_package_manifest.py'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s .github/skills/publish-acl-release/scripts -p "test_*.py" -v
