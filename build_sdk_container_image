@@ -265,6 +265,16 @@ done
 
 # --
 
+# Generate package lists of packages in the SDK root and the arch build roots, respectively.
+./run_sdk_container --rm -C "$sdk_container_common_registry/flatcar-sdk-all:${docker_vernum}" \
+    bash -c './list_sdk_packages > flatcar_sdk_packages.txt'
+./run_sdk_container --rm -C "$sdk_container_common_registry/flatcar-sdk-all:${docker_vernum}" \
+    bash -c './list_sdk_packages --board=amd64-usr > flatcar_sdk_amd64_packages.txt'
+./run_sdk_container --rm -C "$sdk_container_common_registry/flatcar-sdk-all:${docker_vernum}" \
+    bash -c './list_sdk_packages --board=arm64-usr > flatcar_sdk_arm64_packages.txt'
+
+# --
+
 # Cleanup
 #
 if ! $keep; then

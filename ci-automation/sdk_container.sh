@@ -78,7 +78,23 @@ function _sdk_container_build_impl() {
         docker_image_to_buildcache "${CONTAINER_REGISTRY}/flatcar-sdk-all" "${docker_vernum}"
         docker_image_to_buildcache "${CONTAINER_REGISTRY}/flatcar-sdk-amd64" "${docker_vernum}"
         docker_image_to_buildcache "${CONTAINER_REGISTRY}/flatcar-sdk-arm64" "${docker_vernum}"
+
+      # Sign and upload SDK contents
+      local pkg_file
+      for pkg_file in flatcar_sdk_packages.txt \
+                      flatcar_sdk_amd64_packages.txt \
+                      flatcar_sdk_arm64_packages.txt ; do
+        if ! [[ -f ${pkg_file} ]] ; then
+          echo "ERROR: package versions / contents file '${pkg_file}' missing."
+          failed=x
+          continue
+        fi
+        create_digests "${SIGNER}" "${pkg_file}"
+        sign_artifacts "${SIGNER}" "${pkg_file}"*
+        copy_to_buildcache "containers/${docker_vernum}" "${pkg_file}"*
+      done
     fi
+
     local uid
     local gid
     uid=$(id --user)

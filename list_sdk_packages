@@ -1,0 +1,26 @@
+#!/bin/bash
+
+# Copyright (c) 2026 The Flatcar Maintainers.
+# Licensed under the Apache License, Version 2.0.
+
+SCRIPT_ROOT="$(cd "$(dirname "$0")"; pwd)"
+. "${SCRIPT_ROOT}/common.sh" || exit 1
+
+# Script must run inside the chroot
+assert_inside_chroot
+
+# Optional command line parameters
+DEFINE_string board "" \
+  "Generate package list for <board> instead of for the SDK root."
+FLAGS_HELP="Usage: list_sdk_packages [--board=<board>]
+List packages, versions, and repositories installed in the SDK root, or,
+     if profided, in the <board> build prefix.
+"
+
+show_help_if_requested "$@"
+FLAGS "$@" || exit 1
+
+equery="equery"
+[[ -z "${FLAGS_board}" ]] || equery="${equery}-${FLAGS_board}"
+
+$equery list '*' --format '$category/$name-$fullversion::$repo'
