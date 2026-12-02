@@ -3,6 +3,7 @@ acct-user !IGNORE!
 app-admin/sudo https://github.com/sudo-project/sudo/releases/tag/v@@VERSION_NO_UNDERLINE_PATCH@@
 app-arch/gzip !MANUAL! search for "gzip-@@VERSION@@ released [stable]" on https://lists.gnu.org/archive/html/info-gnu
 app-arch/libarchive https://github.com/libarchive/libarchive/releases/tag/v@@VERSION@@
+app-arch/zstd https://github.com/meta/zstd/releases/tag/v@@VERSION@@
 app-containers/aardvark-dns https://github.com/containers/aardvark-dns/releases/tag/v@@VERSION@@
 app-containers/container-libs https://github.com/podman-container-tools/container-libs/releases/tag/common%2Fv@@VERSION@@
 app-containers/containerd https://github.com/containerd/containerd/releases/tag/v@@VERSION@@
@@ -22,7 +23,9 @@ app-crypt/tpm2-tss https://github.com/tpm2-software/tpm2-tss/releases/tag/@@VERS
 app-doc/eclass-manpages !IGNORE!
 app-editors/vim https://github.com/vim/vim/commits/v@@VERSION@@/
 app-editors/vim-core !IGNORE!
-app-emulation/qemu !MANUAL! either https://wiki.qemu.org/ChangeLog/@@VERSION_FIRST_2@@ or somewhere on https://lists.gnu.org/archive/html/qemu-stable
+app-emulation/hv-daemons !IGNORE!
+app-emulation/qemu !MANUAL! if it is a new major release, then https://wiki.qemu.org/ChangeLog/@@VERSION_FIRST_2@@; if a patch release, search for @@VERSION@@ in https://lists.gnu.org/archive/html/qemu-stable
+app-emulation/qemu-guest-agent !MANUAL! if it is a new major release, then https://wiki.qemu.org/ChangeLog/@@VERSION_FIRST_2@@#Guest_agent; if a patch release, search for @@VERSION@@ in https://lists.gnu.org/archive/html/qemu-stable
 app-eselect/eselect-pinentry !IGNORE!
 app-misc/pax-utils https://gitweb.gentoo.org/proj/pax-utils.git/log/?h=v@@VERSION@@
 app-portage/gemato !IGNORE!
@@ -34,6 +37,7 @@ coreos-base/emerge-gitclone !IGNORE!
 dev-build/autoconf !IGNORE! somewhere on https://lists.gnu.org/archive/html/autotools-announce/
 dev-build/automake !IGNORE! somewhere on https://lists.gnu.org/archive/html/autotools-announce/
 dev-build/automake-wrapper !IGNORE!
+dev-build/cmake !MANUAL! find an anchor https://cmake.org/cmake/help/v@@VERSION_FIRST_2@@/release/@@VERSION_FIRST_2@@.html
 dev-build/gtk-doc-am !IGNORE!
 dev-build/meson !MANUAL! either https://mesonbuild.com/Release-notes-for-@@VERSION_DASH@@.html or https://github.com/mesonbuild/meson/commits/@@VERSION@@/
 dev-db/sqlite https://sqlite.org/releaselog/@@VERSION_UNDERLINE@@.html
@@ -54,9 +58,13 @@ dev-libs/json-c https://raw.githubusercontent.com/json-c/json-c/refs/heads/json-
 dev-libs/libffi https://github.com/libffi/libffi/releases/tag/v@@VERSION@@
 dev-libs/libp11 !IGNORE!
 dev-libs/libpcre2 https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-@@VERSION@@
+dev-libs/libusb https://raw.githubusercontent.com/libusb/libusb/refs/tags/v@@VERSION@@/ChangeLog
 dev-libs/opensc !IGNORE!
 dev-libs/tree-sitter !IGNORE!
 dev-libs/xmlsec https://github.com/lsh123/xmlsec/releases/tag/@@VERSION@@
+dev-util/debugedit https://sourceware.org/cgit/debugedit/log/?h=debugedit-@@VERSION@@
+dev-util/gdbus-codegen !IGNORE!
+dev-util/glib-utils !IGNORE!
 dev-util/xdelta https://github.com/jmacd/xdelta/releases/tag/v@@VERSION@@
 dev-python/charset-normalizer https://github.com/jawah/charset_normalizer/releases/tag/@@VERSION@@
 dev-python/cryptography !IGNORE!
@@ -82,6 +90,7 @@ dev-python/pycparser !IGNORE!
 dev-python/pygments https://github.com/pygments/pygments/releases/tag/@@VERSION@@
 dev-python/pyproject-hooks !IGNORE!
 dev-python/dependency-groups https://github.com/pypa/dependency-groups/releases/tag/@@VERSION@@
+dev-python/setuptools https://raw.githubusercontent.com/pypa/setuptools/refs/tags/v@@VERSION@@/NEWS.rst
 dev-python/setuptools-scm https://github.com/pypa/setuptools-scm/releases/tag/setuptools-scm-v@@VERSION@@
 dev-python/snakeoil !IGNORE!
 dev-python/tomli !IGNORE!
@@ -150,6 +159,9 @@ sys-fs/cryptsetup https://gitlab.com/cryptsetup/cryptsetup/-/raw/v@@VERSION@@/do
 sys-fs/fuse https://github.com/libfuse/libfuse/releases/tag/fuse-@@VERSION@@
 sys-fs/inotify-tools https://github.com/inotify-tools/inotify-tools/releases/tag/@@VERSION@@
 sys-fs/xfsprogs https://web.git.kernel.org/pub/scm/fs/xfs/xfsprogs-dev.git/plain/doc/CHANGES?h=v@@VERSION@@
+sys-kernel/coreos-kernel !IGNORE!
+sys-kernel/coreos-modules !IGNORE!
+sys-kernel/coreos-sources !IGNORE!
 sys-libs/binutils-libs !IGNORE!
 sys-libs/efivar https://github.com/rhboot/efivar/releases/tag/@@VERSION@@
 sys-libs/glibc !MANUAL! search for "The GNU C Library version @@VERSION@@ is now available" somewhere in https://sourceware.org/pipermail/libc-announce
@@ -158,6 +170,7 @@ sys-libs/libunwind https://github.com/libunwind/libunwind/releases/tag/v@@VERSIO
 sys-libs/libxcrypt https://github.com/besser82/libxcrypt/releases/tag/v@@VERSION@@
 sys-libs/readline !MANUAL! somewhere on https://lists.gnu.org/archive/html/bug-bash if a new release otherwise savannah, but it is slow and may be unavailable because of scrapping, so no link either is fine too
 sys-libs/timezone-data !MANUAL! search for "@@VERSION@@ release of tz code and data available" somewhere in https://lists.iana.org/hyperkitty/list/tz-announce@iana.org
+sys-libs/zlib https://github.com/madler/zlib/releases/tag/v@@VERSION@@
 sys-process/audit https://github.com/linux-audit/audit-userspace/releases/tag/v@@VERSION@@
 sys-process/procps https://gitlab.com/procps-ng/procps/-/releases/v@@VERSION@@
 virtual !IGNORE!
