@@ -1,0 +1,516 @@
+diff --git a/docs/release-notes.d/openstack-metadata-readiness.bugfix.md b/docs/release-notes.d/openstack-metadata-readiness.bugfix.md
+new file mode 100644
+index 00000000..9713a3f0
+--- /dev/null
++++ b/docs/release-notes.d/openstack-metadata-readiness.bugfix.md
+@@ -0,0 +1 @@
++Fix OpenStack provider ignoring the metadata service userdata when the service did not know about the instance yet, by waiting for the instance metadata to become available, up to the fetch timeout, before fetching the userdata again
+diff --git a/internal/providers/openstack/openstack.go b/internal/providers/openstack/openstack.go
+index 803c6f39..40b8f9ed 100644
+--- a/internal/providers/openstack/openstack.go
++++ b/internal/providers/openstack/openstack.go
+@@ -21,14 +21,15 @@ package openstack
+ 
+ import (
+ 	"context"
++	"errors"
+ 	"fmt"
+ 	"net"
++	"net/http"
+ 	"net/url"
+ 	"os"
+ 	"os/exec"
+ 	"path/filepath"
+ 	"strings"
+-	"sync"
+ 	"time"
+ 
+ 	"github.com/coreos/ignition/v2/config/v3_7_experimental/types"
+@@ -43,7 +44,8 @@ import (
+ )
+ 
+ const (
+-	configDriveUserdataPath = "/openstack/latest/user_data"
++	configDriveUserdataPath     = "/openstack/latest/user_data"
++	metadataServiceMetadataPath = "openstack/latest/meta_data.json"
+ )
+ 
+ var (
+@@ -182,41 +184,53 @@ func fetchConfigFromDevice(logger *log.Logger, ctx context.Context, path string)
+ }
+ 
+ func fetchConfigFromMetadataService(f *resource.Fetcher) ([]byte, error) {
++	urls := []url.URL{userdataURLs[resource.IPv4]}
++
+ 	ipv6Interfaces, err := findInterfacesWithIPv6()
+ 	if err != nil {
+-		f.Logger.Info("No active IPv6 network interface found: %v", err)
+ 		// Fall back to IPv4 only
+-		return fetchConfigFromMetadataServiceIPv4Only(f)
++		f.Logger.Info("No active IPv6 network interface found: %v", err)
+ 	}
+ 
+-	urls := []url.URL{userdataURLs[resource.IPv4]}
+-
+ 	for _, ifaceName := range ipv6Interfaces {
+ 		ipv6Url := userdataURLs[resource.IPv6]
+ 		ipv6Url.Host = strings.Replace(ipv6Url.Host, "iface", ifaceName, 1)
+ 		urls = append(urls, ipv6Url)
+ 	}
+ 
+-	// Use parallel fetching for all interfaces
+-	data, err := fetchConfigParallel(f, urls)
+-	if err != nil {
+-		// the metadata server exists but doesn't contain any actual metadata,
+-		// assume that there is no config specified
+-		if err == resource.ErrNotFound {
+-			return nil, nil
+-		}
+-		return nil, err
+-	}
+-
+-	return data, nil
++	return fetchConfigParallel(f, urls)
+ }
+ 
+-func fetchConfigFromMetadataServiceIPv4Only(f *resource.Fetcher) ([]byte, error) {
+-	ipv4Url := userdataURLs[resource.IPv4]
++// fetchUserdata fetches the userdata at the given URL. It returns no data
++// if the metadata service doesn't have any userdata for the instance.
++func fetchUserdata(f *resource.Fetcher, userdataURL url.URL) ([]byte, error) {
++	data, err := f.FetchToBuffer(userdataURL, resource.FetchOptions{})
++	if !errors.Is(err, resource.ErrNotFound) {
++		return data, err
++	}
++
++	// The metadata service returns 404 for every path until it knows about
++	// the instance, and 404 for the userdata if none was provided. Wait for
++	// the instance metadata, which always exists, to tell the two apart.
++	metadataURL := userdataURL
++	metadataURL.Path = metadataServiceMetadataPath
++	_, err = f.FetchToBuffer(metadataURL, resource.FetchOptions{
++		RetryCodes: []int{http.StatusNotFound},
++	})
++	if err != nil {
++		// The instance metadata didn't show up before the fetch timeout, or
++		// can't be fetched at all. Failing here would leave the boot waiting
++		// for a config drive forever, so go by the 404 for the userdata and
++		// assume that there is no config specified.
++		f.Logger.Warning("instance metadata unavailable at %s, assuming that no config was provided: %v", metadataURL.String(), err)
++		return nil, nil
++	}
+ 
+-	data, err := f.FetchToBuffer(ipv4Url, resource.FetchOptions{})
++	data, err = f.FetchToBuffer(userdataURL, resource.FetchOptions{})
+ 	if err != nil {
+-		if err == resource.ErrNotFound {
++		// the metadata service knows about the instance but doesn't have
++		// any userdata, assume that there is no config specified
++		if errors.Is(err, resource.ErrNotFound) {
+ 			return nil, nil
+ 		}
+ 		return nil, err
+@@ -225,73 +239,36 @@ func fetchConfigFromMetadataServiceIPv4Only(f *resource.Fetcher) ([]byte, error)
+ 	return data, nil
+ }
+ 
++// fetchConfigParallel fetches the userdata from all the URLs in parallel and
++// returns the first successful result. It only fails once every URL has
++// failed.
+ func fetchConfigParallel(f *resource.Fetcher, urls []url.URL) ([]byte, error) {
+-	ctx, cancel := context.WithCancel(context.Background())
+-	defer cancel()
+-
+-	var (
+-		err      error
+-		nbErrors int
+-	)
+-
+-	cfg := make(map[url.URL][]byte)
+-
+-	success := make(chan url.URL, 1)
+-	errors := make(chan error, len(urls))
+-
+-	// Use waitgroup to wait for all goroutines to complete
+-	var wg sync.WaitGroup
+-
+-	fetch := func(_ context.Context, u url.URL) {
+-		defer wg.Done()
+-		d, e := f.FetchToBuffer(u, resource.FetchOptions{})
+-		if e != nil {
+-			f.Logger.Err("fetching configuration for %s: %v", u.String(), e)
+-			err = e
+-			errors <- e
+-		} else {
+-			cfg[u] = d
+-			select {
+-			case success <- u:
+-			default:
+-			}
+-		}
++	type result struct {
++		url  url.URL
++		data []byte
++		err  error
+ 	}
+ 
+-	// Start goroutines for all URLs
++	results := make(chan result, len(urls))
+ 	for _, u := range urls {
+-		wg.Add(1)
+-		go fetch(ctx, u)
++		go func() {
++			data, err := fetchUserdata(f, u)
++			results <- result{url: u, data: data, err: err}
++		}()
+ 	}
+ 
+-	// Wait for the first success or all failures
+-	done := make(chan struct{})
+-	go func() {
+-		wg.Wait()
+-		close(done)
+-	}()
+-
+-	select {
+-	case u := <-success:
+-		f.Logger.Debug("got configuration from: %s", u.String())
+-		return cfg[u], nil
+-	case <-errors:
+-		nbErrors++
+-		if nbErrors == len(urls) {
+-			f.Logger.Debug("all routines have failed to fetch configuration, returning last known error: %v", err)
+-			return nil, err
+-		}
+-	case <-done:
+-		// All goroutines completed, check if we have any success
+-		if len(cfg) > 0 {
+-			// Return the first successful configuration
+-			for u, data := range cfg {
+-				f.Logger.Debug("got configuration from: %s", u.String())
+-				return data, nil
+-			}
++	var err error
++	for range urls {
++		res := <-results
++		if res.err == nil {
++			f.Logger.Debug("got configuration from: %s", res.url.String())
++			return res.data, nil
+ 		}
++		f.Logger.Err("fetching configuration for %s: %v", res.url.String(), res.err)
++		err = res.err
+ 	}
+ 
++	f.Logger.Debug("all routines have failed to fetch configuration, returning last known error: %v", err)
+ 	return nil, err
+ }
+ 
+diff --git a/internal/providers/openstack/openstack_test.go b/internal/providers/openstack/openstack_test.go
+new file mode 100644
+index 00000000..cb90e58f
+--- /dev/null
++++ b/internal/providers/openstack/openstack_test.go
+@@ -0,0 +1,268 @@
++// Copyright 2026 Red Hat, Inc.
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package openstack
++
++import (
++	"fmt"
++	"net/http"
++	"net/http/httptest"
++	"net/url"
++	"slices"
++	"sync"
++	"testing"
++
++	"github.com/coreos/ignition/v2/config/v3_7_experimental/types"
++	"github.com/coreos/ignition/v2/internal/log"
++	"github.com/coreos/ignition/v2/internal/resource"
++)
++
++const testUserdata = `{"ignition": {"version": "3.0.0"}}`
++
++type metadataServer struct {
++	// number of meta_data.json requests answered with 404 before the
++	// instance becomes known to the metadata service
++	notReadyResponses int
++	// status code returned for meta_data.json once the instance is known
++	metadataStatus int
++	// status code returned for user_data instead of serving the userdata
++	userdataStatus int
++	// whether the instance has userdata
++	hasUserdata bool
++
++	mu sync.Mutex
++	// whether the instance is known to the metadata service
++	ready bool
++	// answered requests in order, as "<file> <status code>"
++	requests []string
++}
++
++func (s *metadataServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++
++	file, status, body := r.URL.Path, http.StatusNotFound, ""
++	switch r.URL.Path {
++	case "/" + metadataServiceMetadataPath:
++		file = "meta_data.json"
++		if s.notReadyResponses > 0 {
++			s.notReadyResponses--
++		} else {
++			s.ready = true
++			status = s.metadataStatus
++			body = `{"uuid": "d8e02d56-2648-49a3-bf97-6be8f1204f38"}`
++		}
++	case "/" + userdataURLs[resource.IPv4].Path:
++		file = "user_data"
++		if s.userdataStatus != 0 {
++			status = s.userdataStatus
++		} else if s.ready && s.hasUserdata {
++			status, body = http.StatusOK, testUserdata
++		}
++	}
++
++	s.requests = append(s.requests, fmt.Sprintf("%s %d", file, status))
++	w.WriteHeader(status)
++	_, _ = w.Write([]byte(body))
++}
++
++func (s *metadataServer) start(t *testing.T) url.URL {
++	t.Helper()
++
++	if s.metadataStatus == 0 {
++		s.metadataStatus = http.StatusOK
++	}
++	s.ready = s.notReadyResponses == 0
++	server := httptest.NewServer(s)
++	t.Cleanup(server.Close)
++	serverURL, err := url.Parse(server.URL)
++	if err != nil {
++		t.Fatal(err)
++	}
++	userdataURL := userdataURLs[resource.IPv4]
++	userdataURL.Scheme = serverURL.Scheme
++	userdataURL.Host = serverURL.Host
++	return userdataURL
++}
++
++func (s *metadataServer) answeredRequests() []string {
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	return slices.Clone(s.requests)
++}
++
++// newTestFetcher returns a fetcher which gives up on a fetch after
++// totalTimeout seconds.
++func newTestFetcher(t *testing.T, totalTimeout int) *resource.Fetcher {
++	t.Helper()
++
++	logger := log.New(true)
++	fetcher := &resource.Fetcher{Logger: &logger}
++	if err := fetcher.UpdateHttpTimeoutsAndCAs(types.Timeouts{
++		HTTPTotal: &totalTimeout,
++	}, nil, types.Proxy{}); err != nil {
++		t.Fatal(err)
++	}
++	return fetcher
++}
++
++func TestFetchUserdata(t *testing.T) {
++	tests := []struct {
++		name         string
++		server       metadataServer
++		wantData     string
++		wantErr      bool
++		wantRequests []string
++	}{
++		{
++			name:         "userdata",
++			server:       metadataServer{hasUserdata: true},
++			wantData:     testUserdata,
++			wantRequests: []string{"user_data 200"},
++		},
++		{
++			name:   "no userdata",
++			server: metadataServer{},
++			wantRequests: []string{
++				"user_data 404",
++				"meta_data.json 200",
++				"user_data 404",
++			},
++		},
++		{
++			name:     "userdata after metadata service becomes ready",
++			server:   metadataServer{notReadyResponses: 2, hasUserdata: true},
++			wantData: testUserdata,
++			wantRequests: []string{
++				"user_data 404",
++				"meta_data.json 404",
++				"meta_data.json 404",
++				"meta_data.json 200",
++				"user_data 200",
++			},
++		},
++		{
++			name:   "no userdata after metadata service becomes ready",
++			server: metadataServer{notReadyResponses: 2},
++			wantRequests: []string{
++				"user_data 404",
++				"meta_data.json 404",
++				"meta_data.json 404",
++				"meta_data.json 200",
++				"user_data 404",
++			},
++		},
++		{
++			name:         "userdata without instance metadata",
++			server:       metadataServer{metadataStatus: http.StatusNotFound, hasUserdata: true},
++			wantData:     testUserdata,
++			wantRequests: []string{"user_data 200"},
++		},
++		{
++			name:   "no userdata and instance metadata request fails",
++			server: metadataServer{metadataStatus: http.StatusForbidden},
++			wantRequests: []string{
++				"user_data 404",
++				"meta_data.json 403",
++			},
++		},
++		{
++			name:         "userdata request fails",
++			server:       metadataServer{userdataStatus: http.StatusForbidden},
++			wantErr:      true,
++			wantRequests: []string{"user_data 403"},
++		},
++	}
++
++	for i := range tests {
++		tt := &tests[i]
++		t.Run(tt.name, func(t *testing.T) {
++			userdataURL := tt.server.start(t)
++
++			data, err := fetchUserdata(newTestFetcher(t, 10), userdataURL)
++			if (err != nil) != tt.wantErr {
++				t.Fatalf("got error %v, want error %t", err, tt.wantErr)
++			}
++			if string(data) != tt.wantData {
++				t.Errorf("got data %q, want %q", data, tt.wantData)
++			}
++			if got := tt.server.answeredRequests(); !slices.Equal(got, tt.wantRequests) {
++				t.Errorf("got requests %q, want %q", got, tt.wantRequests)
++			}
++		})
++	}
++}
++
++func TestFetchUserdataMetadataServiceNeverReady(t *testing.T) {
++	// the metadata service never learns about the instance and keeps
++	// answering every request with 404
++	server := metadataServer{metadataStatus: http.StatusNotFound}
++	userdataURL := server.start(t)
++
++	data, err := fetchUserdata(newTestFetcher(t, 1), userdataURL)
++	if err != nil {
++		t.Fatalf("unexpected error: %v", err)
++	}
++	if len(data) != 0 {
++		t.Errorf("got data %q, want none", data)
++	}
++
++	// the instance metadata is retried until the fetch timeout expires, and
++	// the userdata is not requested again
++	requests := server.answeredRequests()
++	if len(requests) < 3 {
++		t.Fatalf("got requests %q, want the userdata request and at least 2 instance metadata requests", requests)
++	}
++	if requests[0] != "user_data 404" {
++		t.Errorf("got first request %q, want %q", requests[0], "user_data 404")
++	}
++	for _, request := range requests[1:] {
++		if request != "meta_data.json 404" {
++			t.Errorf("got request %q after the userdata request, want %q", request, "meta_data.json 404")
++		}
++	}
++}
++
++func TestFetchConfigParallel(t *testing.T) {
++	t.Run("waits for a slow endpoint after another one failed", func(t *testing.T) {
++		failing := metadataServer{userdataStatus: http.StatusForbidden}
++		slow := metadataServer{notReadyResponses: 2, hasUserdata: true}
++		urls := []url.URL{failing.start(t), slow.start(t)}
++
++		data, err := fetchConfigParallel(newTestFetcher(t, 10), urls)
++		if err != nil {
++			t.Fatalf("unexpected error: %v", err)
++		}
++		if string(data) != testUserdata {
++			t.Errorf("got data %q, want %q", data, testUserdata)
++		}
++	})
++
++	t.Run("fails once every endpoint failed", func(t *testing.T) {
++		first := metadataServer{userdataStatus: http.StatusForbidden}
++		second := metadataServer{userdataStatus: http.StatusForbidden}
++		urls := []url.URL{first.start(t), second.start(t)}
++
++		data, err := fetchConfigParallel(newTestFetcher(t, 10), urls)
++		if err == nil {
++			t.Fatalf("expected an error, got data %q", data)
++		}
++		want := []string{"user_data 403"}
++		for _, server := range []*metadataServer{&first, &second} {
++			if got := server.answeredRequests(); !slices.Equal(got, want) {
++				t.Errorf("got requests %q, want %q", got, want)
++			}
++		}
++	})
++}
+diff --git a/internal/resource/http.go b/internal/resource/http.go
+index a0093b99..b148cbce 100644
+--- a/internal/resource/http.go
++++ b/internal/resource/http.go
+@@ -291,6 +291,13 @@ func (f *Fetcher) newHttpClient() error {
+ 		return err
+ 	}
+ 
++	// We do not want to redirect HTTP headers. This is set up once here
++	// rather than on each fetch since fetches may run concurrently.
++	defaultClient.CheckRedirect = func(req *http.Request, via []*http.Request) error {
++		req.Header = make(http.Header)
++		return nil
++	}
++
+ 	f.client = &HttpClient{
+ 		client:    defaultClient,
+ 		logger:    f.Logger,
+diff --git a/internal/resource/url.go b/internal/resource/url.go
+index 6fe693a6..4986516a 100644
+--- a/internal/resource/url.go
++++ b/internal/resource/url.go
+@@ -358,12 +358,6 @@ func (f *Fetcher) fetchFromHTTP(u url.URL, dest io.Writer, opts FetchOptions) er
+ 		f.client.transport.DialContext = d.DialContext
+ 	}
+ 
+-	// We do not want to redirect HTTP headers
+-	f.client.client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+-		req.Header = make(http.Header)
+-		return nil
+-	}
+-
+ 	// TODO use .Clone() when we have a new enough golang
+ 	// (With Rust, we'd have immutability and wouldn't need to defensively clone)
+ 	headers := make(http.Header)
