@@ -361,13 +361,16 @@ function submodule_update() {
     local repo=${1}; shift
     local gentoo_repo=${1}; shift
 
-    local -a extra_args=()
-
     if [[ -n ${gentoo_repo} ]]; then
-        extra_args+=( --no-fetch --reference="${gentoo_repo}" )
+        git -C "${repo}" submodule init --quiet
+        local old_remote
+        old_remote=$(git -C "${repo}" config get 'submodule.sdk_container/src/third_party/gentoo.url')
+        git -C "${repo}" config set --local 'submodule.sdk_container/src/third_party/gentoo.url' "${gentoo_repo}"
+        git -c protocol.file.allow=always -C "${repo}" submodule update --quiet
+        git -C "${repo}" config set --local 'submodule.sdk_container/src/third_party/gentoo.url' "${old_remote}"
+    else
+        git -C "${repo}" submodule update --quiet --init
     fi
-
-    git -C "${repo}" submodule update --quiet --init --depth 1 "${extra_args[@]}"
 }
 
 function timed_setup_worktree() {
