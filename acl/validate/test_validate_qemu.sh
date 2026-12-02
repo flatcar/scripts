@@ -122,6 +122,17 @@ assert_console_script_timeouts() (
     [[ "${SCRIPT_RESULTS_STATUS[*]}" == 0 ]]
     printf 'PASS: QEMU container script timeout covers both pull retry windows and assertions\n'
 
+    local selinux_script="${SCRIPT_DIR}/tests/run-selinux-avc-test.sh"
+    run_scripts_via_console acl "${selinux_script}"
+    # Cover the guest's 200s CRI budget and final scan, but fail a stalled probe promptly.
+    if ((console_timeout < 220 || console_timeout > 300)); then
+        printf 'FAIL: SELinux script timeout %s is outside the 220-300s range\n' \
+            "${console_timeout}" >&2
+        return 1
+    fi
+    [[ "${SCRIPT_RESULTS_STATUS[*]}" == "0 0" ]]
+    printf 'PASS: QEMU SELinux script timeout covers guest deadlines without masking stalls\n'
+
     run_scripts_via_console acl "${SCRIPT_DIR}/tests/run-systemd-health-test.sh"
     [[ "${console_timeout}" == 60 ]]
     run_scripts_via_console acl "true"
@@ -133,7 +144,7 @@ assert_console_script_timeouts() (
         printf 'FAIL: QEMU container script failure was reported as success\n' >&2
         return 1
     fi
-    [[ "${SCRIPT_RESULTS_STATUS[*]}" == "0 0 0 1" ]]
+    [[ "${SCRIPT_RESULTS_STATUS[*]}" == "0 0 0 0 1" ]]
     printf 'PASS: QEMU container script failures remain recorded and propagated\n'
 )
 
