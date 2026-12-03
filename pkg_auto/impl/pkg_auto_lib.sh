@@ -369,7 +369,7 @@ function submodule_update() {
         git -c protocol.file.allow=always -C "${repo}" submodule update --quiet
         git -C "${repo}" config set --local 'submodule.sdk_container/src/third_party/gentoo.url' "${old_remote}"
     else
-        git -C "${repo}" submodule update --quiet --init
+        git -C "${repo}" submodule update --quiet --init --depth 1
     fi
 }
 
