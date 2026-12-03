@@ -2768,7 +2768,7 @@ function check_for_stale_accept_keywords() {
             fi
         fi
     done
-    if [[ pkg_debug_enabled ]]; then
+    if pkg_debug_enabled; then
         local state_str
         if [[ state -eq s_stable ]]; then state_str='stable'
         elif [[ state -eq s_unstable ]]; then state_str='unstable'
@@ -3450,7 +3450,7 @@ function handle_package_changes() {
             '============END STATS============'
             '================================='
         )
-        info_lines "${lines[@]}"
+        pkg_debug_print_lines_c "stats" "${lines[@]}"
     }
 
     zipit old_pkgs new_pkgs pkgs_waiting
@@ -3529,11 +3529,13 @@ function handle_package_changes() {
         done
         state_count=${#next_pkg_job_state_names_ref[@]}
         if [[ state_count -gt 0 ]]; then
-            if [[ print_stat_counter -eq print_stat_count ]]; then
-                print_stat_counter=0
-                print_stats
-            else
-                ((++print_stat_counter))
+            if pkg_debug_enabled; then
+                if [[ print_stat_counter -eq print_stat_count ]]; then
+                    print_stat_counter=0
+                    print_stats
+                else
+                    ((++print_stat_counter))
+                fi
             fi
             sleep 0.2
         fi
@@ -3544,7 +3546,9 @@ function handle_package_changes() {
         next_idx=${idx}
     done
 
-    print_stats
+    if pkg_debug_enabled; then
+        print_stats
+    fi
     unset -f print_stats
 
     # All the jobs are done, so here we collect all their reports and
