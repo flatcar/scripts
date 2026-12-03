@@ -84,9 +84,6 @@ jobs:
           token: ${{ secrets.BOT_PR_TOKEN }}
           ref: ${{ github.event.repository.default_branch }}
           path: scripts
-          sparse-checkout: |
-            .github/workflows/common.sh
-          sparse-checkout-cone-mode: false
       - name: Update Gentoo submodule
         id: update-gentoo
         working-directory: scripts
@@ -97,6 +94,8 @@ jobs:
           set -euo pipefail
           source .github/workflows/common.sh
           prepare_git_repo
+          git tag for-reports-old
+          old_base=for-reports-old
           submodule=sdk_container/src/third_party/gentoo
           latest_commit="${LATEST_COMMIT}"
           short_commit=${latest_commit:0:12}
@@ -122,7 +121,28 @@ jobs:
               fi
           fi
           cleanup_repo
-          echo 'UPDATE_NEEDED=1' >>"${GITHUB_OUTPUT}"
+          new_base=$(git rev-parse --abbrev-ref HEAD)
+          {
+              echo 'UPDATE_NEEDED=1'
+              echo "OLD_BASE=${old_base}"
+              echo "NEW_BASE=${new_base}"
+          } >>"${GITHUB_OUTPUT}"
+      - name: Generate reports
+        if: steps.update-gentoo.outputs.UPDATE_NEEDED == 1
+        id: generate-reports
+        env:
+          OLD_BASE: "${{ steps.update-gentoo.outputs.OLD_BASE }}"
+          NEW_BASE: "${{ steps.update-gentoo.outputs.NEW_BASE }}"
+          REPO: "${{ needs.sync-gentoo.outputs.repository }}"
+          COMMIT: "${{ needs.sync-gentoo.outputs.latest_commit }}"
+        run : bash scripts/.github/workflows/generate-reports.sh
+      - name: Upload reports
+        if: steps.update-gentoo.outputs.UPDATE_NEEDED == 1
+        uses: actions/upload-artifact@v7
+        with:
+          retention-days: 7
+          name: reports
+          path: ${{ steps.generate-reports.outputs.REPORTS_DIR }}
       - name: Create pull request
         uses: peter-evans/create-pull-request@v8
         if: steps.update-gentoo.outputs.UPDATE_NEEDED == 1
@@ -132,5 +152,5 @@ jobs:
           branch: buildbot/update-gentoo-submodule
           delete-branch: true
           title: Update gentoo submodule to ${{ needs.sync-gentoo.outputs.short_commit }}
-          body: Update `sdk_container/src/third_party/gentoo` to ${{ needs.sync-gentoo.outputs.repository }}@${{ needs.sync-gentoo.outputs.latest_commit }}.
+          body-path: ${{ steps.generate-reports.outputs.PR_BODY_FILE }}
           labels: auto-ci,jenkins-ci,main
