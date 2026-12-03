@@ -9,6 +9,18 @@ BRANDING_OS_BUG_REPORT_URL="https://issues.flatcar.org"
 BRANDING_OS_SUPPORT_URL="https://groups.google.com/forum/#!forum/flatcar-linux-user"
 BRANDING_OS_PRETTY_NAME="" # Set blank to override "Gentoo Linux" but set dynamically from BRANDING_OS_VERSION.
 
+# Accept a package version if it got stabilized on any of those
+# architectures. This also means that a package with no arm64 keyword
+# and stable amd64 keyword will get installed on arm64.
+#
+# To a Gentoo contributor passing by: We are arguably not insane, we
+# accept the risk to keep the package versions in sync between
+# architectures. We have been doing effectively a thing like this
+# before, but with package.accept_keywords file in this profile.
+# Unstable architectures like riscv are intentionally not included
+# here.
+ACCEPT_KEYWORDS="amd64 arm64"
+
 # ChromeOS-specific: TESTS USE_EXPAND for autotest
 USE_EXPAND="${USE_EXPAND} TESTS"
 
