@@ -118,11 +118,20 @@ if ./pkg-auto-scripts/pkg_auto/generate_reports.sh -w wd config; then
     if [[ -s reports/updates/summary_stubs ]]; then
         {
             echo
+            echo 'SUMMARY:'
+            echo
             echo '---'
             echo
             cat reports/updates/summary_stubs
         } >>PR_BODY
     fi
+    {
+        echo
+        echo '---'
+        echo
+        echo '- [ ] image changes reviewed'
+        echo '- [ ] changelogs reviewed'
+    } >>PR_BODY
 
 else
 
