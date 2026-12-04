@@ -10,11 +10,13 @@ CRATES="
 	argh_shared@0.1.13
 	atomic-waker@1.1.2
 	autocfg@1.4.0
+	base16ct@1.0.0
 	base64@0.22.1
 	base64ct@1.7.3
 	bitflags@1.3.2
 	bitflags@2.13.2
 	block-buffer@0.10.4
+	block-buffer@0.12.1
 	bstr@1.12.0
 	bumpalo@3.17.0
 	bytes@1.11.1
@@ -22,14 +24,22 @@ CRATES="
 	bzip2@0.4.4
 	cc@1.2.19
 	cfg-if@1.0.0
-	const-oid@0.9.6
+	cmov@0.5.4
+	const-oid@0.10.3
 	core-foundation-sys@0.8.7
 	core-foundation@0.9.4
+	cpubits@0.1.1
 	cpufeatures@0.2.17
+	cpufeatures@0.3.1
+	crypto-bigint@0.7.11
 	crypto-common@0.1.6
+	crypto-common@0.2.2
+	crypto-primes@0.7.2
 	ct-codecs@1.1.6
-	der@0.7.9
+	ctutils@0.4.8
+	der@0.8.3
 	digest@0.10.7
+	digest@0.11.3
 	displaydoc@0.2.5
 	encoding_rs@0.8.35
 	env_logger@0.10.2
@@ -49,15 +59,18 @@ CRATES="
 	generic-array@0.14.7
 	getrandom@0.2.15
 	getrandom@0.3.2
+	getrandom@0.4.3
 	globset@0.4.16
 	h2@0.4.20
 	hashbrown@0.15.2
 	hermit-abi@0.5.0
+	hmac@0.13.0
 	http-body-util@0.1.3
 	http-body@1.0.1
 	http@1.4.0
 	httparse@1.10.1
 	humantime@2.2.0
+	hybrid-array@0.4.10
 	hyper-rustls@0.27.10
 	hyper-tls@0.6.0
 	hyper-util@0.1.19
@@ -83,7 +96,6 @@ CRATES="
 	js-sys@0.3.77
 	lazy_static@1.5.0
 	libc@0.2.191
-	libm@0.2.11
 	linux-raw-sys@0.12.1
 	litemap@0.7.5
 	log@0.4.28
@@ -91,36 +103,31 @@ CRATES="
 	mime@0.3.17
 	mio@1.2.4
 	native-tls@0.2.14
-	num-bigint-dig@0.8.6
-	num-integer@0.1.46
-	num-iter@0.1.45
 	num-traits@0.2.19
 	once_cell@1.21.3
 	openssl-macros@0.1.1
 	openssl-probe@0.1.6
 	openssl-sys@0.9.116
 	openssl@0.10.80
-	pem-rfc7468@0.7.0
+	pem-rfc7468@1.0.0
 	percent-encoding@2.3.1
 	pin-project-lite@0.2.16
-	pkcs1@0.7.5
-	pkcs8@0.10.2
+	pkcs1@0.8.0
+	pkcs8@0.11.0
 	pkg-config@0.3.32
-	ppv-lite86@0.2.21
 	proc-macro2@1.0.94
 	protobuf-support@3.7.2
 	protobuf@3.7.2
 	quote@1.0.40
 	r-efi@5.2.0
-	rand@0.8.6
-	rand_chacha@0.3.1
-	rand_core@0.6.4
+	r-efi@6.0.0
+	rand_core@0.10.1
 	regex-automata@0.4.9
 	regex-syntax@0.8.5
 	regex@1.11.1
 	reqwest@0.12.26
 	ring@0.17.14
-	rsa@0.9.10
+	rsa@0.10.0
 	rust-fuzzy-search@0.1.1
 	rustix@1.1.6
 	rustls-pki-types@1.13.1
@@ -135,16 +142,16 @@ CRATES="
 	serde_derive@1.0.219
 	serde_json@1.0.140
 	serde_urlencoded@0.7.1
+	serdect@0.4.3
 	sha1@0.10.6
 	sha2@0.10.8
+	sha2@0.11.3
 	shlex@1.3.0
-	signature@2.2.0
+	signature@3.0.0
 	slab@0.4.9
 	smallvec@1.15.0
-	socket2@0.5.9
 	socket2@0.6.5
-	spin@0.9.9
-	spki@0.7.3
+	spki@0.8.1
 	stable_deref_trait@1.2.0
 	subtle@2.6.1
 	syn@1.0.109
@@ -211,8 +218,6 @@ CRATES="
 	xmlparser@0.13.6
 	yoke-derive@0.7.5
 	yoke@0.7.5
-	zerocopy-derive@0.8.24
-	zerocopy@0.8.24
 	zerofrom-derive@0.1.6
 	zerofrom@0.1.6
 	zeroize@1.8.1
@@ -229,7 +234,7 @@ if [[ ${PV} == 9999 ]]; then
 	EGIT_REPO_URI="https://github.com/flatcar/ue-rs.git"
 	inherit git-r3
 else
-	EGIT_VERSION="98047aeb2722fa5bafdf551069114ce0c0f84e4c" # main
+	EGIT_VERSION="f867072dd3f80106d4fbd100fd847deb658362e4" # dongsu/rsa-0.10.0
 	SRC_URI="https://github.com/flatcar/${PN}/archive/${EGIT_VERSION}.tar.gz -> flatcar-${PN}-${EGIT_VERSION}.tar.gz
 		${CARGO_CRATE_URIS}"
 	S="${WORKDIR}/${PN}-${EGIT_VERSION}"
