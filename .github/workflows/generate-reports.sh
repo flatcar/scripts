@@ -66,7 +66,7 @@ if ./pkg-auto-scripts/pkg_auto/generate_reports.sh -w wd config; then
                 version=${line#*'(['}
                 version=${version%%']'*}
                 old_version=${old_pkg_to_version["${pkg}"]:-}
-                if [[ -n ${old_version} && ${old_version} = "${new_version}" ]]; then
+                if [[ -n ${old_version} && ${old_version} = "${version}" ]]; then
                     line=${old_pkg_to_line["${pkg}"]}
                 fi
                 updated_lines+=( "${line}" )
