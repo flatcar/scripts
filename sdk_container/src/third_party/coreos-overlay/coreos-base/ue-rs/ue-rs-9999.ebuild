@@ -39,7 +39,7 @@ CRATES="
 	fnv@1.0.7
 	foreign-types-shared@0.1.1
 	foreign-types@0.3.2
-	form_urlencoded@1.2.1
+	form_urlencoded@1.2.3
 	futures-channel@0.3.31
 	futures-core@0.3.34
 	futures-io@0.3.34
@@ -72,7 +72,7 @@ CRATES="
 	icu_properties_data@1.5.1
 	icu_provider@1.5.0
 	icu_provider_macros@1.5.0
-	idna@1.0.3
+	idna@1.1.0
 	idna_adapter@1.2.0
 	indexmap@2.9.0
 	ipnet@2.11.0
@@ -101,8 +101,8 @@ CRATES="
 	openssl-sys@0.9.116
 	openssl@0.10.80
 	pem-rfc7468@0.7.0
-	percent-encoding@2.3.1
-	pin-project-lite@0.2.16
+	percent-encoding@2.3.2
+	pin-project-lite@0.2.19
 	pkcs1@0.7.5
 	pkcs8@0.10.2
 	pkg-config@0.3.32
@@ -118,7 +118,7 @@ CRATES="
 	regex-automata@0.4.9
 	regex-syntax@0.8.5
 	regex@1.11.1
-	reqwest@0.12.26
+	reqwest@0.12.28
 	ring@0.17.14
 	rsa@0.9.10
 	rust-fuzzy-search@0.1.1
@@ -141,7 +141,6 @@ CRATES="
 	signature@2.2.0
 	slab@0.4.9
 	smallvec@1.15.0
-	socket2@0.5.9
 	socket2@0.6.5
 	spin@0.9.9
 	spki@0.7.3
@@ -172,7 +171,7 @@ CRATES="
 	typenum@1.18.0
 	unicode-ident@1.0.18
 	untrusted@0.9.0
-	url@2.5.4
+	url@2.5.9
 	utf16_iter@1.0.5
 	utf8_iter@1.0.4
 	uuid@1.16.0
@@ -229,7 +228,7 @@ if [[ ${PV} == 9999 ]]; then
 	EGIT_REPO_URI="https://github.com/flatcar/ue-rs.git"
 	inherit git-r3
 else
-	EGIT_VERSION="98047aeb2722fa5bafdf551069114ce0c0f84e4c" # main
+	EGIT_VERSION="18e0a82b9298c5ef728d21db727f9166817a92ae" # dongsu/fix-security-20261204
 	SRC_URI="https://github.com/flatcar/${PN}/archive/${EGIT_VERSION}.tar.gz -> flatcar-${PN}-${EGIT_VERSION}.tar.gz
 		${CARGO_CRATE_URIS}"
 	S="${WORKDIR}/${PN}-${EGIT_VERSION}"
