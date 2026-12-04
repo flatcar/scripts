@@ -42,29 +42,39 @@ if ./pkg-auto-scripts/pkg_auto/generate_reports.sh -w wd config; then
             # reuse the entry from the old changelog - that way, we can
             # preserve our manual modifications
             declare -A old_pkg_to_version=() old_pkg_to_line=()
+            re='^-[^:]*:[[:space:]]*([^[:space:]]*)[[:space:]]*\(\[?([^]()[:space:]]*)'
             while read -r line; do
                 # line looks like this:
                 #
                 # - azure, stackit: chrony ([4.9](https://gitlab.com/chrony/chrony/-/raw/4.9/NEWS))
                 #                   ^^^^^^   ^^^
+                #
+                # or, in case of missing release notes, like this:
+                #
+                # - azure, stackit: chrony (4.9)
+                #                   ^^^^^^  ^^^
+                #
                 # we extract package name and version
-                pkg=${line#*': '}
-                pkg=${pkg%%' ('*}
-                version=${line#*'(['}
-                version=${version%%']'*}
+                if [[ ! ${line} =~ ${re} ]]; then
+                    continue
+                fi
+                pkg=${BASH_REMATCH[1]}
+                version=${BASH_REMATCH[2]}
                 old_pkg_to_version["${pkg}"]=${version}
                 old_pkg_to_line["${pkg}"]=${line}
             done <"../scripts/${changelog_file}"
             declare -a updated_lines=()
             while read -r line; do
+                if [[ ! ${line} =~ ${re} ]]; then
+                    updated_lines+=( "${line}" )
+                    continue
+                fi
                 if [[ ! ${line} = *TODO* ]]; then
                     updated_lines+=( "${line}" )
                     continue
                 fi
-                pkg=${line#*': '}
-                pkg=${pkg%%' ('*}
-                version=${line#*'(['}
-                version=${version%%']'*}
+                pkg=${BASH_REMATCH[1]}
+                version=${BASH_REMATCH[2]}
                 old_version=${old_pkg_to_version["${pkg}"]:-}
                 if [[ -n ${old_version} && ${old_version} = "${version}" ]]; then
                     line=${old_pkg_to_line["${pkg}"]}
