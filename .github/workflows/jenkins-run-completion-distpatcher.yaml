@@ -1,11 +1,11 @@
-name: "Dispatch events on completion of a Jenkins run. e.g. a pipeline step"
+name: "Dispatch events on completion of a Jenkins run"
 on:
   check_run:
     types: completed
 
-# This is for debugging. I need the full details of GH check events sent from Jenkins in order to progress with this dispatcher.
 jobs:
-  printJob:    
+  print:
+  # This is for debugging, prints full details of GH check events sent from Jenkins.
     name: Print event
     runs-on: ubuntu-latest
     steps:
@@ -14,3 +14,53 @@ jobs:
         GITHUB_CONTEXT: ${{ toJson(github) }}
       run: |
         echo "$GITHUB_CONTEXT"
+
+  # If the Jenkins check update references a PR, update that PR.
+  post_status_to_pr:
+    name: Update PR with status
+    if: ${{ toJSON(github.event.check_run.pull_requests) != '[]' && github.event.check_run.app.name == 'Jenkins @ Flatcar' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+    - name: Find Comment
+      uses: peter-evans/find-comment@v3
+      id: find
+      with:
+        issue-number: ${{ github.event.check_run.pull_requests[0].number }}
+        comment-author: 'github-actions[bot]'
+        body-includes: "**Jenkins CI Status**"
+
+    # No comment yet, create one that matches the 'body-includes' headline above
+    - name: Create comment
+      if: steps.find.outputs.comment-id == ''
+      uses: peter-evans/create-or-update-comment@v5
+      with:
+        issue-number: ${{ github.event.check_run.pull_requests[0].number }}
+        edit-mode: replace
+        body: |
+          **Jenkins CI Status**
+          * ${{ github.event.check_run.name }}: ${{ github.event.check_run.conclusion }}
+
+    # Comment exists; reset it if this is a new run (CI workflow restarted on existing PR)
+    - name: Update comment
+      if: ${{ steps.find.outputs.comment-id != '' && github.event.check_run.name == 'packages_all_arches' }}
+      uses: peter-evans/create-or-update-comment@v5
+      with:
+        comment-id: ${{ steps.find.outputs.comment-id }}
+        edit-mode: replace
+        body: |
+          **Jenkins CI Status**
+          * ${{ github.event.check_run.name }}: ${{ github.event.check_run.conclusion }}
+
+    # Comment exists and this is not a new run; append exit status
+    - name: Update comment
+      if: ${{ steps.find.outputs.comment-id != '' && github.event.check_run.name != 'packages_all_arches' }}
+      uses: peter-evans/create-or-update-comment@v5
+      with:
+        comment-id: ${{ steps.find.outputs.comment-id }}
+        edit-mode: append
+        body: |
+          * ${{ github.event.check_run.name }}: ${{ github.event.check_run.conclusion }}
+
+# TODO: dispatch follow-up workflows, e.g. package version change reporting, CVEs fixed reporting
