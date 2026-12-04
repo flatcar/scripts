@@ -83,7 +83,12 @@ if ./pkg-auto-scripts/pkg_auto/generate_reports.sh -w wd config; then
             done <reports/updates/changelog_stubs
             printf '%s\n' "${updated_lines[@]}" >reports/updates/changelog_stubs
         else
+            declare -i idx=2
             changelog_file="changelog/updates/$(date --utc '+%F')-pkg-auto-updates.md"
+            while [[ -e "../scripts/${changelog_file}" ]]; do
+                changelog_file="changelog/updates/$(date --utc '+%F')-batch-${idx}-pkg-auto-updates.md"
+                ((++idx))
+            done
             verb='Add'
         fi
         if grep -q -F TODO reports/updates/changelog_stubs; then
