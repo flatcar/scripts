@@ -24,7 +24,7 @@
 =app-containers/docker-cli-29*
 
 # Masked (experimental) in Gentoo
-=app-containers/incus-7.5.1
+=app-containers/incus-7.6*
 
 # For podman 6.x
 =app-containers/netavark-2.1*
