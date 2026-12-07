@@ -3,14 +3,14 @@
     "dataLicense": "CC0-1.0",
     "SPDXID": "SPDXRef-DOCUMENT",
     "name": "flatcar-incus",
-    "documentNamespace": "https://anchore.com/syft/dir/flatcar-incus-314acca9-6448-4058-84b9-7d07b2496885",
+    "documentNamespace": "https://anchore.com/syft/dir/flatcar-incus-dd6cd95b-d73d-4a2c-a3e8-737c39a4f705",
     "creationInfo": {
         "licenseListVersion": "3.25",
         "creators": [
             "Organization: Anchore, Inc",
             "Tool: syft-[not provided]"
         ],
-        "created": "2026-12-07T12:56:28Z"
+        "created": "2026-12-07T13:44:03Z"
     },
     "packages": [
         {
@@ -405,7 +405,7 @@
             "downloadLocation": "NOASSERTION",
             "filesAnalyzed": true,
             "packageVerificationCode": {
-                "packageVerificationCodeValue": "76ba89eb7c28f28df55e5cd1d59c570c0ac93dd1"
+                "packageVerificationCodeValue": "7f8dbe7a7cb22eeeb4e571fe878e37f6513825c2"
             },
             "sourceInfo": "acquired package info from portage DB: /var/db/pkg/app-containers/incus-7.5.1/CONTENTS, /var/db/pkg/app-containers/incus-7.5.1/LICENSE, /var/db/pkg/app-containers/incus-7.5.1/SIZE",
             "licenseConcluded": "NOASSERTION",
@@ -457,7 +457,7 @@
             "downloadLocation": "NOASSERTION",
             "filesAnalyzed": true,
             "packageVerificationCode": {
-                "packageVerificationCodeValue": "762dcdd3990e53668469e8ed18ac83cd152dfbd9"
+                "packageVerificationCodeValue": "000ed43079aed2f7edfccf97b4d8df1c685f7179"
             },
             "sourceInfo": "acquired package info from portage DB: /var/db/pkg/app-containers/lxc-7.0.0-r1/CONTENTS, /var/db/pkg/app-containers/lxc-7.0.0-r1/LICENSE, /var/db/pkg/app-containers/lxc-7.0.0-r1/SIZE",
             "licenseConcluded": "NOASSERTION",
@@ -19430,7 +19430,7 @@
             "downloadLocation": "NOASSERTION",
             "filesAnalyzed": true,
             "packageVerificationCode": {
-                "packageVerificationCodeValue": "e320254bcf7d6a1c58195788b239eb8051a2270e"
+                "packageVerificationCodeValue": "334e0b354fc1baf637bb4d8cbeabb72c1b41fec1"
             },
             "sourceInfo": "acquired package info from portage DB: /var/db/pkg/net-dns/dnsmasq-2.93/CONTENTS, /var/db/pkg/net-dns/dnsmasq-2.93/LICENSE, /var/db/pkg/net-dns/dnsmasq-2.93/SIZE",
             "licenseConcluded": "NOASSERTION",
@@ -19775,7 +19775,7 @@
             "downloadLocation": "NOASSERTION",
             "filesAnalyzed": true,
             "packageVerificationCode": {
-                "packageVerificationCodeValue": "e2457d4381176994262bab7a5c57f12c78a81a63"
+                "packageVerificationCodeValue": "075f3f4bebd818d28b6c0ccaff987015e7652d9a"
             },
             "sourceInfo": "acquired package info from portage DB: /var/db/pkg/sys-fs/fuse-3.18.3/CONTENTS, /var/db/pkg/sys-fs/fuse-3.18.3/LICENSE, /var/db/pkg/sys-fs/fuse-3.18.3/SIZE",
             "licenseConcluded": "NOASSERTION",
@@ -22885,6 +22885,11 @@
         },
         {
             "spdxElementId": "SPDXRef-Package-portage-app-containers-lxc-0bb8cd570acb9ebb",
+            "relatedSpdxElement": "SPDXRef-File-usr-bin-init.lxc-19d56bd1235283e8",
+            "relationshipType": "CONTAINS"
+        },
+        {
+            "spdxElementId": "SPDXRef-Package-portage-app-containers-lxc-0bb8cd570acb9ebb",
             "relatedSpdxElement": "SPDXRef-File-...app-containers-lxc-7.0.0-r1.json.zst-1ab33cb2cd2e6b07",
             "relationshipType": "CONTAINS"
         },
@@ -23060,6 +23065,11 @@
         },
         {
             "spdxElementId": "SPDXRef-Package-portage-app-containers-lxc-0bb8cd570acb9ebb",
+            "relatedSpdxElement": "SPDXRef-File-usr-bin-init.lxc.static-ac88d4b83d857062",
+            "relationshipType": "CONTAINS"
+        },
+        {
+            "spdxElementId": "SPDXRef-Package-portage-app-containers-lxc-0bb8cd570acb9ebb",
             "relatedSpdxElement": "SPDXRef-File-usr-lib64-liblxc.so.1.9.0-b267b23baa497be3",
             "relationshipType": "CONTAINS"
         },
@@ -23160,6 +23170,11 @@
         },
         {
             "spdxElementId": "SPDXRef-Package-portage-app-containers-incus-136a32420f7c4772",
+            "relatedSpdxElement": "SPDXRef-File-usr-bin-incus-user-25a3f8138a66bd9e",
+            "relationshipType": "CONTAINS"
+        },
+        {
+            "spdxElementId": "SPDXRef-Package-portage-app-containers-incus-136a32420f7c4772",
             "relatedSpdxElement": "SPDXRef-File-...lib-systemd-system-incus-user.service-26f00ba1ea26f937",
             "relationshipType": "CONTAINS"
         },
@@ -23176,6 +23191,11 @@
         {
             "spdxElementId": "SPDXRef-Package-portage-app-containers-incus-136a32420f7c4772",
             "relatedSpdxElement": "SPDXRef-File-usr-bin-incus-6455ddd900e8b6ff",
+            "relationshipType": "CONTAINS"
+        },
+        {
+            "spdxElementId": "SPDXRef-Package-portage-app-containers-incus-136a32420f7c4772",
+            "relatedSpdxElement": "SPDXRef-File-usr-bin-incusd-65ca39c8d0f1de2b",
             "relationshipType": "CONTAINS"
         },
         {
@@ -23226,6 +23246,11 @@
         {
             "spdxElementId": "SPDXRef-Package-portage-app-containers-incus-136a32420f7c4772",
             "relatedSpdxElement": "SPDXRef-File-usr-lib-systemd-system-incus.service-e4e8b69154bd98de",
+            "relationshipType": "CONTAINS"
+        },
+        {
+            "spdxElementId": "SPDXRef-Package-portage-app-containers-incus-136a32420f7c4772",
+            "relatedSpdxElement": "SPDXRef-File-usr-bin-incus-startup-ef1ed3d1467e31a8",
             "relationshipType": "CONTAINS"
         },
         {
@@ -23299,8 +23324,18 @@
             "relationshipType": "CONTAINS"
         },
         {
+            "spdxElementId": "SPDXRef-Package-portage-sys-fs-fuse-6a6c9a0fe5216705",
+            "relatedSpdxElement": "SPDXRef-File-usr-bin-mount.fuse3-ce18d558b2e7757f",
+            "relationshipType": "CONTAINS"
+        },
+        {
             "spdxElementId": "SPDXRef-Package-portage-net-dns-dnsmasq-6c3e791e0f7e4eff",
             "relatedSpdxElement": "SPDXRef-File-usr-share-dnsmasq-trust-anchors.conf-44d56dbb4b20adaf",
+            "relationshipType": "CONTAINS"
+        },
+        {
+            "spdxElementId": "SPDXRef-Package-portage-net-dns-dnsmasq-6c3e791e0f7e4eff",
+            "relatedSpdxElement": "SPDXRef-File-usr-bin-dnsmasq-79e3d2aed3f60c55",
             "relationshipType": "CONTAINS"
         },
         {

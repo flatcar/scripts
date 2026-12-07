@@ -145,7 +145,7 @@ cleanup() {
     "${BUILD_DIR}/${FLAGS_install_root_basename}"
     "${BUILD_DIR}/workdir"
     "${BUILD_DIR}/img-rootfs"
-    "${BUILD_DIR}/sbom-pkg"
+    "${BUILD_DIR}/sbom-root"
   )
   umount "${dirs[@]}" 2>/dev/null || true
   rm -rf "${dirs[@]}" || true
@@ -289,7 +289,17 @@ fi
 
 if [[ "${FLAGS_generate_sbom}" = "${FLAGS_TRUE}" ]]; then
   # The overlay is unmounted, so this saves only the extension's package records.
-  cp -a "${BUILD_DIR}/${FLAGS_install_root_basename}/var/db/pkg" "${BUILD_DIR}/sbom-pkg"
+  mkdir -p "${BUILD_DIR}/sbom-root/var/db"
+  cp -a "${BUILD_DIR}/${FLAGS_install_root_basename}/var/db/pkg" "${BUILD_DIR}/sbom-root/var/db/"
+  # Portage ownership can use BaseOS aliases, e.g. /usr/sbin for files in /usr/bin.
+  (
+    cd "${BUILD_DIR}/fs-root"
+    for path in bin sbin lib lib64 usr/sbin; do
+      if [[ -L "${path}" ]]; then
+        cp -a --parents "${path}" "${BUILD_DIR}/sbom-root/"
+      fi
+    done
+  )
 fi
 
 info "Removing non-/usr directories from sysext image"
@@ -383,7 +393,7 @@ systemd-dissect --read-only \
 if [[ "${FLAGS_generate_sbom}" = "${FLAGS_TRUE}" ]]; then
   "${SCRIPT_ROOT}/generate_sysext_sbom" \
     "${SYSEXT_ID}" "${FLATCAR_VERSION}" \
-    "${BUILD_DIR}/img-rootfs" "${BUILD_DIR}/sbom-pkg" \
+    "${BUILD_DIR}/img-rootfs" "${BUILD_DIR}/sbom-root" \
     "${BUILD_DIR}/${SYSEXT_ID}_sbom.json"
 fi
 

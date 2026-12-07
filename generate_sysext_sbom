@@ -8,9 +8,9 @@ set -euo pipefail
 
 usage() {
   cat <<EOF
-Usage: ${0##*/} <name> <version> <final-payload-root> <package-db> <output.json>
+Usage: ${0##*/} <name> <version> <final-payload-root> <discovery-root> <output.json>
 
-Scan the finished extension with its saved extension-only var/db/pkg database.
+Scan the finished extension with saved extension-only var/db/pkg and BaseOS aliases.
 Write SPDX JSON and an unfiltered .syft.json report outside both input directories.
 Requires Syft, jq, GNU findutils and coreutils. Inputs are copied, not modified.
 EOF
@@ -37,19 +37,19 @@ command -v syft >/dev/null || die "Syft is not installed; install syft and retry
 command -v jq >/dev/null || die "jq is not installed; install jq and retry."
 [[ -d "$3/usr" ]] || die "Payload '$3' has no usr directory; pass the final extension root."
 [[ ! -e "$3/var/db/pkg" ]] || die "Payload '$3' still contains a package database; pass the finished extension filesystem."
-[[ -d "$4" ]] || die "Package database '$4' is not a directory."
+[[ -d "$4/var/db/pkg" ]] || die "Discovery root '$4' has no var/db/pkg; pass the saved discovery root."
 payload_root=$(realpath -e -- "$3")
-package_db=$(realpath -e -- "$4")
+discovery_root=$(realpath -e -- "$4")
 output=$(realpath -m -- "$5")
 evidence="${output%.json}.syft.json"
 
 shopt -s nullglob
-package_contents=( "${package_db}"/*/*/CONTENTS )
+package_contents=( "${discovery_root}"/var/db/pkg/*/*/CONTENTS )
 [[ ${#package_contents[@]} -gt 0 ]] \
-  || die "No Portage CONTENTS files in '${package_db}'; preserve the extension database before cleanup."
+  || die "No Portage CONTENTS files in '${discovery_root}/var/db/pkg'; preserve the extension database before cleanup."
 
 case "${output}" in
-  "${payload_root}"|"${payload_root}"/*|"${package_db}"|"${package_db}"/*)
+  "${payload_root}"|"${payload_root}"/*|"${discovery_root}"|"${discovery_root}"/*)
     die "Output '${output}' is inside an input directory; choose a separate output path."
     ;;
 esac
@@ -64,8 +64,8 @@ trap 'rm -rf -- "${workdir}"' EXIT
 # Add discovery metadata to a copy, never to the mounted image.
 mkdir "${workdir}/scan"
 cp -a --no-preserve=ownership --reflink=auto "${payload_root}/." "${workdir}/scan/"
-mkdir -p "${workdir}/scan/var/db"
-cp -a --no-preserve=ownership --reflink=auto "${package_db}" "${workdir}/scan/var/db/pkg"
+# BaseOS aliases fill missing paths but must not replace shipped entries.
+cp -a --no-preserve=ownership --reflink=auto --no-clobber "${discovery_root}/." "${workdir}/scan/"
 
 SYFT_CHECK_FOR_APP_UPDATE=false SYFT_FILE_METADATA_SELECTION=all \
   syft scan "dir:${workdir}/scan" --base-path "${workdir}/scan" \

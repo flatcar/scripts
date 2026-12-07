@@ -4,14 +4,16 @@
 > `build_image`.
 
 Enable `build_sysext --generate_sbom`. After unmounting the base OS overlay,
-the builder saves the extension-only Portage database before cleanup. It then
-scans the finished image's read-only filesystem with that saved database.
-The base OS database is never part of the scan.
+the builder saves the extension-only Portage database before cleanup, together
+with BaseOS directory aliases such as `/usr/sbin -> bin`. Syft needs these aliases
+to match package ownership paths to shipped files. The base OS database and file
+contents are never part of the scan.
 
 `generate_sysext_sbom` copies the payload and database into an isolated scan
 directory, using reflinks when available. Syft discovers packages and embedded
 dependencies and saves its native JSON as `<name>_sbom.syft.json`.
-Its arguments are `name version final-payload-root package-db output.json`.
+Its arguments are `name version final-payload-root discovery-root output.json`.
+The discovery root contains `var/db/pkg` and the saved aliases.
 
 The helper uses `find` to list regular payload files and `jq` to remove other
 file records and relationships to those files. Package identities, licenses,
@@ -24,7 +26,12 @@ database, not from this filter. Syft legitimately reports Portage metadata files
 as discovery evidence. Filtering them is an additional publication policy: the
 SPDX file inventory should contain only shipped regular files.
 
-The PoC inventories regular files only, not symlinks or archive members.
+The PoC assumes trusted build inputs and a fresh output directory for each run.
+It inventories regular files only, not symlinks or archive members.
+Mangle hooks can copy or move files without updating Portage's `CONTENTS`.
+These files remain in the inventory but may lack package ownership links and
+therefore be absent from package verification codes. Tracking hook relocations
+is outside this PoC.
 It requires Syft, jq, GNU findutils and coreutils, and relies on Syft's experimental
 `convert` command.
 
