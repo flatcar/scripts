@@ -1,0 +1,92 @@
+#!/bin/bash
+
+# Copyright (c) 2026 The Flatcar Maintainers.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+set -euo pipefail
+
+usage() {
+  cat <<EOF
+Usage: ${0##*/} <name> <version> <final-payload-root> <package-db> <output.json>
+
+Scan the finished extension with its saved extension-only var/db/pkg database.
+Write SPDX JSON and an unfiltered .syft.json report outside both input directories.
+Requires Syft, jq, GNU findutils and coreutils. Inputs are copied, not modified.
+EOF
+}
+
+die() {
+  printf 'Error: %s\n' "$*" >&2
+  exit 1
+}
+
+if [[ "${1:-}" = --help || "${1:-}" = -h ]]; then
+  usage
+  exit 0
+fi
+if [[ $# -ne 5 ]]; then
+  usage >&2
+  exit 1
+fi
+source_name=$1
+source_version=$2
+[[ -n "${source_name}" && -n "${source_version}" ]] || die "Name and version must not be empty."
+
+command -v syft >/dev/null || die "Syft is not installed; install syft and retry."
+command -v jq >/dev/null || die "jq is not installed; install jq and retry."
+[[ -d "$3/usr" ]] || die "Payload '$3' has no usr directory; pass the final extension root."
+[[ ! -e "$3/var/db/pkg" ]] || die "Payload '$3' still contains a package database; pass the finished extension filesystem."
+[[ -d "$4" ]] || die "Package database '$4' is not a directory."
+payload_root=$(realpath -e -- "$3")
+package_db=$(realpath -e -- "$4")
+output=$(realpath -m -- "$5")
+
+shopt -s nullglob
+package_contents=( "${package_db}"/*/*/CONTENTS )
+[[ ${#package_contents[@]} -gt 0 ]] \
+  || die "No Portage CONTENTS files in '${package_db}'; preserve the extension database before cleanup."
+
+case "${output}" in
+  "${payload_root}"|"${payload_root}"/*|"${package_db}"|"${package_db}"/*)
+    die "Output '${output}' is inside an input directory; choose a separate output path."
+    ;;
+esac
+[[ ! -d "${output}" ]] || die "Output '${output}' is a directory; specify a JSON file."
+[[ -d "$(dirname -- "${output}")" ]] || die "Output directory for '${output}' does not exist."
+
+output_dir=$(dirname -- "${output}")
+workdir=$(mktemp -d "${output_dir}/.sysext-sbom.XXXXXX")
+trap 'rm -rf -- "${workdir}"' EXIT
+
+# Add discovery metadata to a copy, never to the mounted image.
+mkdir "${workdir}/scan"
+cp -a --no-preserve=ownership --reflink=auto "${payload_root}/." "${workdir}/scan/"
+mkdir -p "${workdir}/scan/var/db"
+cp -a --no-preserve=ownership --reflink=auto "${package_db}" "${workdir}/scan/var/db/pkg"
+
+SYFT_CHECK_FOR_APP_UPDATE=false SYFT_FILE_METADATA_SELECTION=all \
+  syft scan "dir:${workdir}/scan" --base-path "${workdir}/scan" \
+    --source-name "${source_name}" --source-version "${source_version}" \
+    --output "syft-json=${workdir}/discovery.json"
+
+# NUL separators preserve filenames containing newlines.
+find "${payload_root}" -type f -printf '/%P\0' > "${workdir}/paths"
+# Syft derives files from relationship endpoints too; filtering files alone is insufficient.
+jq --rawfile paths "${workdir}/paths" '
+  ($paths | split("\u0000")[:-1] | INDEX(.)) as $shipped
+  | .files |= map(select($shipped[.location.path] != null))
+  | ([.files[].id, .artifacts[].id, .source.id] | INDEX(.)) as $retained
+  | .artifactRelationships |= map(select(
+      $retained[.parent] != null and $retained[.child] != null
+    ))
+' "${workdir}/discovery.json" > "${workdir}/filtered.json"
+
+SYFT_CHECK_FOR_APP_UPDATE=false syft convert "${workdir}/filtered.json" \
+  --output "spdx-json=${workdir}/sbom.json"
+
+evidence="${output%.json}.syft.json"
+chmod 0644 "${workdir}/discovery.json" "${workdir}/sbom.json"
+mv -- "${workdir}/discovery.json" "${evidence}"
+mv -- "${workdir}/sbom.json" "${output}"
+printf 'SBOM: %s\nDiscovery report: %s\n' "${output}" "${evidence}"
