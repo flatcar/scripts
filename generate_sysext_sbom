@@ -41,6 +41,7 @@ command -v jq >/dev/null || die "jq is not installed; install jq and retry."
 payload_root=$(realpath -e -- "$3")
 package_db=$(realpath -e -- "$4")
 output=$(realpath -m -- "$5")
+evidence="${output%.json}.syft.json"
 
 shopt -s nullglob
 package_contents=( "${package_db}"/*/*/CONTENTS )
@@ -53,6 +54,7 @@ case "${output}" in
     ;;
 esac
 [[ ! -d "${output}" ]] || die "Output '${output}' is a directory; specify a JSON file."
+[[ ! -d "${evidence}" ]] || die "Discovery report '${evidence}' is a directory; choose another output path."
 [[ -d "$(dirname -- "${output}")" ]] || die "Output directory for '${output}' does not exist."
 
 output_dir=$(dirname -- "${output}")
@@ -85,8 +87,7 @@ jq --rawfile paths "${workdir}/paths" '
 SYFT_CHECK_FOR_APP_UPDATE=false syft convert "${workdir}/filtered.json" \
   --output "spdx-json=${workdir}/sbom.json"
 
-evidence="${output%.json}.syft.json"
 chmod 0644 "${workdir}/discovery.json" "${workdir}/sbom.json"
-mv -- "${workdir}/discovery.json" "${evidence}"
-mv -- "${workdir}/sbom.json" "${output}"
+mv -T -- "${workdir}/discovery.json" "${evidence}"
+mv -T -- "${workdir}/sbom.json" "${output}"
 printf 'SBOM: %s\nDiscovery report: %s\n' "${output}" "${evidence}"
