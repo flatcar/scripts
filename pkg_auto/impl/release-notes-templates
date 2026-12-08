@@ -3,6 +3,7 @@ acct-user !IGNORE!
 app-admin/sudo https://github.com/sudo-project/sudo/releases/tag/v@@VERSION_NO_UNDERLINE_PATCH@@
 app-arch/gzip !MANUAL! search for "gzip-@@VERSION@@ released [stable]" on https://lists.gnu.org/archive/html/info-gnu
 app-arch/libarchive https://github.com/libarchive/libarchive/releases/tag/v@@VERSION@@
+app-arch/lz4 https://github.com/lz4/lz4/releases/tag/v@@VERSION@@
 app-arch/zstd https://github.com/meta/zstd/releases/tag/v@@VERSION@@
 app-containers/aardvark-dns https://github.com/containers/aardvark-dns/releases/tag/v@@VERSION@@
 app-containers/container-libs https://github.com/podman-container-tools/container-libs/releases/tag/common%2Fv@@VERSION@@
@@ -16,11 +17,14 @@ app-containers/netavark https://github.com/containers/netavark/releases/tag/v@@V
 app-containers/podman https://github.com/podman-container-tools/podman/releases/tag/v@@VERSION@@
 app-crypt/gnupg !MANUAL! search for "Release GnuPG @@VERSION@@"
 app-crypt/gpgme https://raw.githubusercontent.com/gpg/gpgme/refs/tags/gpgme-@@VERSION@@/NEWS
+app-crypt/libmd https://git.hadrons.org/cgit/libmd.git/log/?h=@@VERSION@@
 app-crypt/mit-krb5 https://web.mit.edu/kerberos/krb5-@@VERSION_FIRST_2@@/krb5-@@VERSION@@.html
+app-crypt/p11-kit https://github.com/p11-glue/p11-kit/releases/tag/@@VERSION@@
 app-crypt/sbsigntools https://git.kernel.org/pub/scm/linux/kernel/git/jejb/sbsigntools.git/commit/?h=v@@VERSION@@
 app-crypt/tpm2-tools https://github.com/tpm2-software/tpm2-tools/releases/tag/@@VERSION@@
 app-crypt/tpm2-tss https://github.com/tpm2-software/tpm2-tss/releases/tag/@@VERSION@@
 app-doc/eclass-manpages !IGNORE!
+app-editors/nano !IGNORE!
 app-editors/vim https://github.com/vim/vim/commits/v@@VERSION@@/
 app-editors/vim-core !IGNORE!
 app-emulation/hv-daemons !IGNORE!
@@ -117,6 +121,7 @@ net-fs/cifs-utils https://git.samba.org/cifs-utils.git/?p=cifs-utils.git;a=log;h
 net-fs/nfs-utils !MANUAL! search for "ANNOUNCE: nfs-utils-@@VERSION@@ released."
 net-libs/libnftnl !MANUAL! search for "libnftnl @@VERSION@@ release" on https://lore.kernel.org/netfilter/
 net-libs/libpcap https://raw.githubusercontent.com/the-tcpdump-group/libpcap/refs/tags/libpcap-@@VERSION@@/CHANGES
+net-libs/libpsl https://raw.githubusercontent.com/rockdaboot/libpsl/refs/tags/@@VERSION@@/NEWS
 net-libs/ngtcp2 https://github.com/ngtcp2/ngtcp2/releases/tag/v@@VERSION@@
 net-misc/chrony https://gitlab.com/chrony/chrony/-/raw/@@VERSION@@/NEWS
 net-misc/curl https://curl.se/ch/@@VERSION@@.html
@@ -134,6 +139,7 @@ sys-apps/bubblewrap https://github.com/containers/bubblewrap/releases/tag/v@@VER
 sys-apps/busybox https://github.com/vda-linux/busybox_mirror/commits/@@VERSION_UNDERLINE@@/
 sys-apps/coreutils !MANUAL! search for "[coreutils-announce] coreutils-@@VERSION@@ released [stable]" somewhere in https://lists.gnu.org/archive/html/coreutils-announce
 sys-apps/dbus https://gitlab.freedesktop.org/dbus/dbus/-/blob/dbus-@@VERSION@@/NEWS
+sys-apps/ethtool https://git.kernel.org/pub/scm/network/ethtool/ethtool.git/plain/NEWS?h=v@@VERSION@@
 sys-apps/groff !MANUAL! search for "Groff version @@VERSION@@" or "groff 1.25.0 released" somewhere in https://lists.gnu.org/archive/html/info-gnu/
 sys-apps/ignition !MANUAL! go to https://coreos.github.io/ignition/release-notes/ and find the anchor for @@VERSION@@
 sys-apps/iproute2 !MANUAL! search for "iproute2 @@VERSION@@ release" on https://lore.kernel.org/netdev/
@@ -145,19 +151,21 @@ sys-apps/pv !IGNORE!
 sys-apps/shadow https://github.com/shadow-maint/shadow/releases/tag/@@VERSION@@
 sys-auth/sssd https://sssd.io/release-notes/sssd-@@VERSION@@.html
 sys-block/thin-provisioning-tools https://raw.githubusercontent.com/device-mapper-utils/thin-provisioning-tools/refs/tags/v@@VERSION@@/CHANGES
+sys-block/parted !MANUAL! there is a mailing list https://alioth-lists.debian.net/pipermail/parted-devel/, but has no search functionality - an alternative could be https://www.mail-archive.com/parted-devel@alioth-lists.debian.net/, which contains a search functionality, so search for "parted-@@VERSION@@" to figure out a release date, then browse the archive on alioth-lists to find the original
 sys-boot/grub !MANUAL! our grub is heavily patched, not sure if official release notes are congruent with our grub
 sys-boot/shim https://github.com/rhboot/shim/releases/tag/@@VERSION@@
 sys-boot/shim-signed !IGNORE!
 sys-devel/binutils !MANUAL! search either for "The @@VERSION@@ release of the GNU Binutils is now available" or "GNU Binutils release @@VERSION@@ is now available" on https://lists.gnu.org/archive/html/info-gnu
 sys-devel/crossdev https://gitweb.gentoo.org/proj/crossdev.git/log/?h=@@VERSION@@
 sys-devel/gcc https://gcc.gnu.org/gcc-@@VERSION_FIRST_1@@/changes.html
-sys-devel/patch !MANUAL! search for "GNU Patch @@VERSION@@ released" somewhere on https://lists.gnu.org/archive/html/info-gnu
+sys-devel/patch !MANUAL! search for "GNU Patch @@VERSION@@ released" somewhere on https://lists.gnu.org/archive/html/bug-patch
 sys-firmware/edk2-bin https://github.com/tianocore/edk2/releases/tag/edk2-stable@@VERSION@@
 sys-firmware/intel-microcode https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files/releases/tag/microcode-@@VERSION_NO_P@@
 sys-fs/btrfs-progs https://github.com/kdave/btrfs-progs/releases/tag/v@@VERSION@@
 sys-fs/cryptsetup https://gitlab.com/cryptsetup/cryptsetup/-/raw/v@@VERSION@@/docs/v@@VERSION@@-ReleaseNotes
 sys-fs/fuse https://github.com/libfuse/libfuse/releases/tag/fuse-@@VERSION@@
 sys-fs/inotify-tools https://github.com/inotify-tools/inotify-tools/releases/tag/@@VERSION@@
+sys-fs/mtools !MANUAL! search for "mtools @@VERSION@@" somewhere on https://lists.gnu.org/archive/html/info-gnu
 sys-fs/xfsprogs https://web.git.kernel.org/pub/scm/fs/xfs/xfsprogs-dev.git/plain/doc/CHANGES?h=v@@VERSION@@
 sys-kernel/coreos-kernel !IGNORE!
 sys-kernel/coreos-modules !IGNORE!
