@@ -8,12 +8,18 @@ A quick start from blank state:
   - `cd scripts/main`
   - `PKG_AUTO="${PWD}/pkg_auto"`
   - `git worktree add --branch weekly-updates ../weekly-updates origin/buildbot/weekly-portage-stable-package-updates-2024-09-23`
+  - `cd ../..`
+- for a faster processing either do a clone of the Gentoo repository or create a fake Gentoo repository
+  - for a full clone:
+    - `git clone https://github.com/flatcar-hub/gentoo.git gentoo`
+  - for a fake clone:
+    - `${PKG_AUTO}/gentoo_hack.sh https://github.com/flatcar-hub/gentoo.git scripts/main main weekly-updates ./gentoo`
 - prepare for generating reports (create a directory, download necessary stuff, create config):
-  - `mkdir ../../weekly-updates`
-  - `cd ../../weekly-updates`
+  - `mkdir weekly-updates`
+  - `cd weekly-updates`
   - `"${PKG_AUTO}/download_sdk_and_listings.sh" -s ../../scripts/main -x aux-cleanups aux`
     - call `"${PKG_AUTO}/download_sdk_and_listings.sh" -h` to get help
-  - `"${PKG_AUTO}/generate_config.sh" -a aux -n weekly-updates -o main -r reports -s ../../scripts/main -x file,wd-cleanups config`
+  - `"${PKG_AUTO}/generate_config.sh" -a aux -n weekly-updates -o main -r reports -s ../../scripts/main -x file,wd-cleanups -g gentoo config`
     - call `"${PKG_AUTO}/generate_config.sh" -h` to get help
 - generate the reports:
   - `"${PKG_AUTO}/generate_reports.sh" -w wd config`

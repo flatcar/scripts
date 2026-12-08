@@ -44,3 +44,10 @@ reports: ../../reports
 # Optional, defaults to
 # ghcr.io/flatcar/flatcar-sdk-all:${last_nightly_version_id_in_base}-${last_nightly_build_id_in_base}
 #sdk-image-override: 
+
+# Path to local Gentoo repo.
+#
+# Makes it faster to update submodules in new worktrees.
+#
+# Optional, defaults to empty.
+#gentoo:

@@ -16,6 +16,7 @@ set -euo pipefail
 ## -r: reports directory
 ## -s: scripts directory
 ## -x: cleanup opts
+## -g: path to local Gentoo repo
 ##
 ## Positional:
 ## 1: path for config file
@@ -34,6 +35,7 @@ gc_scripts_directory=''
 gc_cleanup_opts=''
 gc_image_override=''
 gc_debug_packages=()
+gc_gentoo_repo=''
 
 declare -A opt_map
 opt_map=(
@@ -44,6 +46,7 @@ opt_map=(
     ['-r']=gc_reports_directory
     ['-s']=gc_scripts_directory
     ['-x']=gc_cleanup_opts
+    ['-g']=gc_gentoo_repo
 )
 
 declare -a gc_arches
@@ -98,6 +101,7 @@ pairs=(
     'cleanups' gc_cleanup_opts
     'sdk-image-override' gc_image_override
     'debug-packages' gc_debug_packages_csv
+    'gentoo' gc_gentoo_repo
 )
 
 if [[ ${#} -ne 1 ]]; then
