@@ -346,12 +346,12 @@ function setup_worktrees_in_workdir() {
 
     if [[ -n ${old_gentoo_hash} ]]; then
         info "updating submodules for old state"
-        timed_run swiw_timeinfo submodule_update "${old_state}" "${gentoo_repo}"
+        timed_run swiw_timeinfo submodule_update "${old_state}" "${gentoo_repo}" old
         info "updating submodules for old state took ${swiw_timeinfo}"
     fi
     if [[ -n ${new_gentoo_hash} ]]; then
         info "updating submodules for new state"
-        timed_run swiw_timeinfo submodule_update "${new_state}" "${gentoo_repo}"
+        timed_run swiw_timeinfo submodule_update "${new_state}" "${gentoo_repo}" new
         info "updating submodules for new state took ${swiw_timeinfo}"
     fi
     extend_globals_file "${scripts}" "${old_state}" "${new_state}" "${reports_dir}" "${aux_dir}" "${old_base}" "${new_base}" "${inside_debug}" "${gentoo_repo}"
@@ -360,28 +360,28 @@ function setup_worktrees_in_workdir() {
 function submodule_update() {
     local repo=${1}; shift
     local gentoo_repo=${1}; shift
+    local fake_gentoo_tag=${1}; shift
 
     if [[ -n ${gentoo_repo} ]]; then
         git -C "${repo}" submodule init --quiet
-        local old_remote
-        old_remote=$(git -C "${repo}" config get 'submodule.sdk_container/src/third_party/gentoo.url')
-        git -C "${repo}" config set --local 'submodule.sdk_container/src/third_party/gentoo.url' "${gentoo_repo}"
-        git -c protocol.file.allow=always -C "${repo}" submodule update --quiet
-        git -C "${repo}" config set --local 'submodule.sdk_container/src/third_party/gentoo.url' "${old_remote}"
+        if [[ -e ${gentoo_repo}/.pkg-auto-fake-gentoo-repo ]]; then
+            local commit
+            commit=$(git -C "${gentoo_repo}" rev-parse "${fake_gentoo_tag}")
+            git \
+                -C "${repo}" \
+                update-index --cacheinfo "160000,${commit},sdk_container/src/third_party/gentoo"
+        fi
+        git \
+            -c submodule.sdk_container/src/third_party/gentoo.url="${gentoo_repo}" \
+            -c protocol.file.allow=always \
+            -C "${repo}" \
+            submodule update --quiet --no-recommend-shallow
+        if [[ -e ${gentoo_repo}/.pkg-auto-fake-gentoo-repo ]]; then
+            git -C "${repo}" restore --staged sdk_container/src/third_party/gentoo
+        fi
     else
         git -C "${repo}" submodule update --quiet --init --depth 1
     fi
-}
-
-function timed_setup_worktree() {
-    local repo=${1}; shift
-    local base=${1}; shift
-    local branch_name=${1}; shift
-    local state_dir=${1}; shift
-
-    local tsw_timeinfo
-    timed_run tsw_timeinfo setup_worktree "${repo}" "${base}" "${branch_name}" "${state_dir}"
-    echo "  took ${tsw_timeinfo}"
 }
 
 # Adds an overridden SDK image name to the globals file.
@@ -548,30 +548,7 @@ function update_rename_maps() {
     unset -n ft_map_ref
 }
 
-# Sets up a worktree and necessary cleanups.
-#
-# Params:
-#
-# 1 - path to the git repo
-# 2 - name of a branch to be used as a base of a new worktree branch
-# 3 - name of the new worktree branch
-# 4 - path where the new worktree will be created
-function setup_worktree() {
-    local repo=${1}; shift
-    local base=${1}; shift
-    local branch=${1}; shift
-    local worktree_dir=${1}; shift
-
-    setup_worktree_basic "${repo}" "${base}" "${branch}" "${worktree_dir}"
-
-    local link=${worktree_dir}/sdk_container/src/third_party/gentoo
-    if [[ ! -e ${link} ]]; then
-        add_cleanup "rm ${link@Q}"
-        ln -sf portage-stable "${link}"
-    fi
-}
-
-# Sets up a worktree and necessary cleanups.
+# Sets up a worktree.
 #
 # Params:
 #
@@ -584,12 +561,13 @@ function setup_worktree_basic() {
     local base=${1}; shift
     local branch=${1}; shift
     local worktree_dir=${1}; shift
+    local fake_gentoo_tag=${1}; shift
 
     # shellcheck source=for-shellcheck/globals
     source "${WORKDIR}/globals"
 
     git -C "${repo}" worktree add --quiet -b "${branch}" "${worktree_dir}" "${base}"
-    submodule_update "${worktree_dir}" "${GENTOO_REPO}"
+    submodule_update "${worktree_dir}" "${GENTOO_REPO}" "${fake_gentoo_tag}"
 }
 
 # Adds cleanup rules for worktrees created with setup_worktree_basic.
@@ -1190,6 +1168,7 @@ function generate_sdk_reports() {
             "${sdk_run_state_branch}"
             "${sdk_run_state}"
             "${pkg_auto_copy}"
+            "${sdk_run_kind}"
             "${inside_sdk_container_args[@]}"
         )
         unset -n job_args_ref
@@ -1350,7 +1329,7 @@ function regenerate_sdk_reports_for_new_state() {
     local rsrfns_timeinfo
     setup_worktree_cleanup "${SCRIPTS}" "${sdk_run_state}" "${sdk_run_state_branch}"
     info "setting up worktree for another report generation"
-    timed_run rsrfns_timeinfo setup_worktree_basic "${SCRIPTS}" "${NEW_STATE_BRANCH}" "${sdk_run_state_branch}" "${sdk_run_state}"
+    timed_run rsrfns_timeinfo setup_worktree_basic "${SCRIPTS}" "${NEW_STATE_BRANCH}" "${sdk_run_state_branch}" "${sdk_run_state}" new
     info "setting up worktree for another report generation took ${rsrfns_timeinfo}"
     local pkg_auto_copy
     pkg_auto_copy=$(mktemp --tmpdir="${WORKDIR}" --directory "pkg-auto-copy-again.XXXXXXXX")
@@ -1429,12 +1408,13 @@ function generate_sdk_reports_job() {
     local branch=${1}; shift
     local worktree=${1}; shift
     local pkg_auto_copy=${1}; shift
+    local which=${1}; shift
     # rest are args for the inside_sdk_container.sh
 
     local gsrj_timeinfo
     info "setting up worktree for report generation"
     #timed_run gsrj_timeinfo setup_worktree_basic "${SCRIPTS}" "${!state_branch_var_name}" "${sdk_run_state_branch}" "${sdk_run_state}"
-    timed_run gsrj_timeinfo setup_worktree_basic "${SCRIPTS}" "${base}" "${branch}" "${worktree}"
+    timed_run gsrj_timeinfo setup_worktree_basic "${SCRIPTS}" "${base}" "${branch}" "${worktree}" "${which}"
     info "setting up worktree for report generation took ${gsrj_timeinfo}"
 
     cp -a "${PKG_AUTO_DIR}"/* "${pkg_auto_copy}"
