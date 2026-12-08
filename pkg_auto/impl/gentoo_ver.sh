@@ -248,6 +248,7 @@ function decompose_gentoo_version() {
     local dgv_numbers_name
     gen_varname dgv_numbers_name
     declare -ga "${dgv_numbers_name}=()"
+    # shellcheck disable=SC2229 # dgv_numbers_name is where the name of the array is stored
     read -r -a "${dgv_numbers_name}" <<<"${an//./ }"
 
     local dgv_suffices_name='EMPTY_ARRAY'
@@ -255,6 +256,7 @@ function decompose_gentoo_version() {
         as=${as:1} # strip leading underline
         gen_varname dgv_suffices_name
         declare -ga "${dgv_suffices_name}=()"
+        # shellcheck disable=SC2229 # dgv_suffices_name is where the name of the array is stored
         read -r -a "${dgv_suffices_name}" <<<"${as//_/ }"
     fi
 

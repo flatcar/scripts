@@ -16,6 +16,9 @@ old_ref=${1}; shift
 new_ref=${1}; shift
 gentoo_out_dir=${1}; shift
 
+if [[ -z ${gentoo_out_dir} ]]; then
+    fail "Path to target directory for Gentoo must not be empty"
+fi
 if [[ -e ${gentoo_out_dir} ]]; then
     fail "Expected ${gentoo_out_dir} to not exist"
 fi
@@ -55,7 +58,8 @@ function kill_if_inactive() (
     local timeout=${1}; shift
     # rest is a command and its args
 
-    local cmd_type=$(type -t "${1}")
+    local cmd_type
+    cmd_type=$(type -t "${1}")
     if [[ ${cmd_type} != 'file' ]]; then
         fail "Expected ${1} to be an executable file, not ${cmd_type}"
     fi
@@ -80,6 +84,7 @@ function kill_if_inactive() (
     read -r -t "${timeout}" <"${pipe}" || ret=${?}
     if [[ ret -gt 128 ]]; then
         local -i pgid to_kill
+        # shellcheck disable=SC2009 # pgrep won't give us process group id
         pgid=$(ps -o pgid "${pid}" | grep -o '[0-9]*')
         # avoid sending -1 to kill
         if [[ pgid -eq 1 ]]; then to_kill=pid; else to_kill=-pgid; fi
@@ -111,12 +116,12 @@ function kill_if_inactive() (
 function git_fetch() {
     local workdir=${1}; shift
     local repo=${1}; shift
-    local ref=${1}; shift
+    local git_ref=${1}; shift
 
     local -i i ret=0 times=5
     local success=''
     for ((i = 0; i < times; ++i)); do
-        kill_if_inactive --quiet "${workdir}" "${github_inactivity}" git -C "${repo}" fetch --depth 1 origin "${ref}" || ret=${?}
+        kill_if_inactive --quiet "${workdir}" "${github_inactivity}" git -C "${repo}" fetch --depth 1 origin "${git_ref}" || ret=${?}
         if [[ ret -eq 0 ]]; then
             success=x
             break;
@@ -125,7 +130,7 @@ function git_fetch() {
         fi
     done
     if [[ -z ${success} ]]; then
-        fail "github at its best (fetching ${ref} from ${repo} failed ${times} times because of inactivity)"
+        fail "github at its best (fetching ${git_ref} from ${repo} failed ${times} times because of inactivity)"
     fi
 }
 
@@ -154,6 +159,7 @@ git -C "${gentoo_out_dir}" add .
 git -C "${gentoo_out_dir}" commit --quiet -m old
 git -C "${gentoo_out_dir}" tag old
 mv "${gentoo_out_dir}/.git" "${dir}/dotgit"
+# shellcheck disable=SC2115 # we know gentoo_out_dir is not empty at this point
 rm -rf "${gentoo_out_dir}/"{*,.*}
 mv "${dir}/dotgit" "${gentoo_out_dir}/.git"
 touch "${gentoo_out_dir}/.pkg-auto-fake-gentoo-repo"

@@ -114,8 +114,9 @@ function accept_keywords_parse() {
     local akp_block_comments_var_name akp_block_entries_var_name akp_block_var_name akp_block_entry_var_name
     local akp_op akp_qpkg akp_ver akp_kw akp_idx_pair_var_name
     local l pkg_line create_block
-    local -i block_idx=0 entry_idx
+    local -i block_idx=0 entry_idx lineno=0
     while read -r l; do
+        ((++lineno))
         case ${l} in
             '#'*) comments_so_far+=("${l}");;
             '')

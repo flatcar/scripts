@@ -6,7 +6,9 @@
 # references
 SHELLCHECK_OPTS := -e SC2034 -e SC2178
 
+SHELLCHECK_GLOBS := *.sh impl/*.sh
+
 all: shellcheck
 
 shellcheck:
-	docker run --rm -v "$$PWD:/mnt" koalaman/shellcheck:latest --norc --shell=bash --source-path=SCRIPTDIR --source-path=SCRIPTDIR/impl --source-path=SCRIPTDIR/impl/for-shellcheck --external-sources --check-sourced $(SHELLCHECK_OPTS) *.sh impl/*.sh
+	docker run --rm -v "$$PWD:/mnt" koalaman/shellcheck:latest --norc --shell=bash --source-path=SCRIPTDIR --source-path=SCRIPTDIR/impl --source-path=SCRIPTDIR/impl/for-shellcheck --external-sources --check-sourced $(SHELLCHECK_OPTS) $(SHELLCHECK_GLOBS)

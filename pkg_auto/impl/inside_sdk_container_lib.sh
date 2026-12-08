@@ -105,7 +105,7 @@ function create_fake_roots_for_other_sdks() {
         fi
     done
     if [[ -z ${found} ]]; then
-        fail "architecture ${current_arch} taken from profile ${make_profile} does not match any of the passed architectures ${@@Q}"
+        fail "architecture ${current_arch} taken from profile ${make_profile} does not match any of the passed architectures ${*@Q}"
     fi
     ln -sf / "${fake_roots_dir}/${current_arch}"
     local other_profile link target
@@ -264,20 +264,24 @@ function equery_for_stable_package() {
             awk_eq_code+=' || '
         fi
         awk_eq_code+='$'
-        awk_eq_code+=${awk_arch_idx}
+        awk_eq_code+="${awk_arch_idx}"
         awk_eq_code+=' == "+"'
         awk_print_code+=', $'
-        awk_print_code+=${awk_arch_idx}
+        awk_print_code+="${awk_arch_idx}"
         ((++awk_arch_idx))
     done
     awk_slot_idx=$((awk_arch_idx + 3))
+    # shellcheck disable=SC2016 # the quoted string is awk code, not meant to be expanded by bash
     awk_filter_code+='{ if ((NF >= 9) && ($1 != "|")) { slot = $'
-    awk_filter_code+=${awk_slot_idx}
+    awk_filter_code+="${awk_slot_idx}"
+    # shellcheck disable=SC2016 # the quoted string is awk code, not meant to be expanded by bash
     awk_filter_code+='; if (slot == "|") { slot = last_slot }; last_slot = slot; print $1, slot'
     awk_filter_code+=${awk_print_code}
     awk_filter_code+=' } }'
+    # shellcheck disable=SC2016 # the quoted string is awk code, not meant to be expanded by bash
     awk_code+='{ if (substr($1, 0, 3) != "[M]" && ('
     awk_code+=${awk_eq_code}
+    # shellcheck disable=SC2016 # the quoted string is awk code, not meant to be expanded by bash
     awk_code+=')) { if (substr($1, 1, 3) == "[I]") { v = substr($1, 4) } else { v = $1 }; print v, $2'
     awk_code+=${awk_print_code}
     awk_code+='; exit 0 } }'
@@ -362,6 +366,7 @@ function package_info_for_board() {
 
     local -a oem_descriptors
     mapfile -t oem_descriptors < <(
+        # shellcheck source=for-shellcheck/oem_sysexts.sh
         source build_library/oem_sysexts.sh
         local -a oem_descs=()
         get_oem_sysext_matrix "${arch}" oem_descs
@@ -441,6 +446,7 @@ function package_info_for_board() {
     line_idx=$(grep --line-regexp --fixed-strings --line-number --max-count=1 --regexp=')' build_library/extra_sysexts.sh | cut --fields=1 --delimiter=':')
 
     local -a EXTRA_SYSEXTS
+    # shellcheck source=for-shellcheck/extra_sysexts.sh
     source <(head --lines=${line_idx} build_library/extra_sysexts.sh)
 
     # Get sysext packages only if they are valid for the passed

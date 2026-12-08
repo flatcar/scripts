@@ -617,8 +617,10 @@ function _escape_sed_impl() {
     # rest are entities to escape
 
     # escape all preexisting backslashes first
+    # shellcheck disable=SC1003 # we are not escaping single quotes here
     local l=${r//'\'/'\\'} c
     for c in "${@}" "${sed_separator}"; do
+        # shellcheck disable=SC1003 # we are not escaping single quotes here
         l=${l//"${c}"/'\'"${c}"}
     done
     esi_escaped=${l}
