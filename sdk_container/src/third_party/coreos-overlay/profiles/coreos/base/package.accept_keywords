@@ -99,3 +99,6 @@ sys-firmware/edk2-bin
 
 # To address security issues.
 =sys-firmware/intel-microcode-20260812_p20260813
+
+# Testing Portage.
+=sys-apps/portage-9999 **

@@ -121,7 +121,7 @@ fi
 . "${BUILD_LIBRARY_DIR}/oem_sysexts.sh" || exit 1
 
 # Setup all the emerge command/flags.
-EMERGE_FLAGS=( --update --deep --newuse --verbose --backtrack=30 --select )
+EMERGE_FLAGS=( --update --deep --newuse --verbose --backtrack=30 --select --buildpkgonly=if-possible )
 REBUILD_FLAGS=( --verbose )
 EMERGE_CMD=( "emerge-${FLAGS_board}" )
 if [[ "${FLAGS_fetchonly}" -eq "${FLAGS_TRUE}" ]]; then
@@ -316,21 +316,10 @@ build_sysext_packages() {
     IFS=,
     qatom -F "%{CATEGORY}/%{PN}" ${package_atoms} >> "${eclean_excludes}"
     for package in $package_atoms; do
-       # --buildpkgonly does not install dependencies, so we install them
-       # separately before building the binary package
        sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
          env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
          "${EMERGE_FLAGS[@]}" \
          --quiet \
-         --onlydeps \
-         --binpkg-respect-use=y \
-         "${package}"
-
-       sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
-         env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
-         "${EMERGE_FLAGS[@]}" \
-         --quiet \
-         --buildpkgonly \
          --binpkg-respect-use=y \
          "${package}"
     done
