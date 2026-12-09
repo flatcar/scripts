@@ -49,4 +49,4 @@ skip_packages="${FLAGS_skip_packages//,/ }"
 [[ -n ${skip_packages} ]] && info "Skipping binpkgs '${skip_packages}' because these are in the skip list."
 
 [[ ${FLAGS_pretend} -eq ${FLAGS_TRUE} ]] && set -- --pretend "${@}"
-exec "emerge-${FLAGS_board}" --jobs="${NUM_JOBS}" --root-deps --exclude "${skip_packages}" "${@}"
+exec "emerge-${FLAGS_board}" --jobs="${NUM_JOBS}" --usepkg --buildpkgonly=if-possible --deep --root-deps --exclude "${skip_packages}" "${@}"
