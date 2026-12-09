@@ -110,7 +110,7 @@ function accept_keywords_parse() {
     local -n blocks_ref=${akp_blocks_name}
     local -n pkg_to_idx_pair_map_ref=${akp_pkg_to_idx_pair_map_name}
 
-    local -a comments_so_far=() pkgs_so_far=()
+    local -a comments_so_far=() pkgs_so_far=() valid_qpkgs=()
     local akp_block_comments_var_name akp_block_entries_var_name akp_block_var_name akp_block_entry_var_name
     local akp_op akp_qpkg akp_ver akp_kw akp_idx_pair_var_name
     local l pkg_line create_block
@@ -134,6 +134,11 @@ function accept_keywords_parse() {
                     local -n block_entries_ref=${akp_block_entries_var_name}
                     for pkg_line in "${pkgs_so_far[@]}"; do
                         __akl_split "${pkg_line}" akp_op akp_qpkg akp_ver akp_kw
+                        if [[ -n ${pkg_to_idx_pair_map_ref["${akp_qpkg}"]:-} ]]; then
+                            warn_array_ref+=( "duplicated entry for package ${akp_qpkg} in line ${lineno}: ${pkg_line@Q}, ignoring" )
+                            continue
+                        fi
+                        valid_qpkgs+=( "${akp_qpkg}" )
                         gen_varname akp_block_entry_var_name
                         ak_block_entry_declare "${akp_block_entry_var_name}"
                         assign_struct_members "${akp_block_entry_var_name}" \
@@ -154,12 +159,7 @@ function accept_keywords_parse() {
                                           AKB_BLOCK_ENTRIES_IDX "${akp_block_entries_var_name}"
                     blocks_ref+=( "${akp_block_var_name}" )
                     entry_idx=0
-                    for pkg_line in "${pkgs_so_far[@]}"; do
-                        __akl_split "${pkg_line}" akp_op akp_qpkg akp_ver akp_kw
-                        if [[ -n ${pkg_to_idx_pair_map_ref["${akp_qpkg}"]:-} ]]; then
-                            warn_array_ref+=( "duplicated entry for package ${pkg} in line ${lineno}: ${pkg_line@Q}, ignoring" )
-                            continue
-                        fi
+                    for akp_qpkg in "${valid_qpkgs[@]}"; do
                         gen_varname akp_idx_pair_var_name
                         ak_idx_pair_declare "${akp_idx_pair_var_name}"
                         assign_struct_members "${akp_idx_pair_var_name}" \
@@ -172,6 +172,7 @@ function accept_keywords_parse() {
                 fi
                 comments_so_far=()
                 pkgs_so_far=()
+                valid_qpkgs=()
                 ;;
             *) pkgs_so_far+=( "${l}" );;
         esac

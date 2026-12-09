@@ -44,6 +44,6 @@ output_dir=$(mktemp --directory)
 
 generate_mention_report_for_package "${1}" "${2}" "${output_dir}" ''
 
-cat "${output_dir}"/*
+cat "${output_dir}"/* /dev/null
 
 rm -rf "${output_dir}"

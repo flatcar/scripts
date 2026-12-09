@@ -103,19 +103,18 @@ function repeat_string() {
 }
 
 function process_profile() {
-    local repo_name profile_path
-    repo_name=${1}; shift
-    profile_path=${1}; shift
+    local repo_name=${1}; shift
+    local profile_path=${1}; shift
     local -n children_ref=${1}; shift
 
-    local parent_file line pp_new_repo_name new_profile_path pp_new_repo_path
-    local -a children
+    local parent_file="${profile_path}/parent" line pp_new_repo_name new_profile_path pp_new_repo_path
+    local -a children=()
 
-    parent_file="${profile_path}/parent"
-    children=()
     if [[ -e ${parent_file} ]]; then
         while read -r line; do
-            if [[ ${line} = *:* ]]; then
+            if [[ -z ${line} || ${line} = '#'* ]]; then
+                continue
+            elif [[ ${line} = *:* ]]; then
                 pp_new_repo_name=${line%%:*}
                 if [[ -z ${pp_new_repo_name} ]]; then
                     pp_new_repo_name=${repo_name}
@@ -133,7 +132,7 @@ function process_profile() {
                 pp_new_repo_path=$(realpath "${profile_path}/${line}")
                 children+=( "${repo_name}" "${pp_new_repo_path}" )
             fi
-        done <"${parent_file}"
+        done < <(sed -e 's/^[[:space:]]\+//g' -e 's/[[:space:]]\+$//g' -e 's/[[:space:]]\+/ /g' "${parent_file}")
     fi
 
     children_ref=( "${children[@]}" )

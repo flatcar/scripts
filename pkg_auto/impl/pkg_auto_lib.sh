@@ -135,15 +135,14 @@ function generate_package_update_reports() {
     generate_sdk_reports
     update_accept_keywords_from_sdk_reports
     local gpur_timeinfo
-    local -i rv
     local abort_file="${WORKDIR}/aborted"
     add_cleanup "rm -f ${abort_file@Q}"
     touch "${abort_file}"
-    timed_run gpur_timeinfo handle_gentoo_sync --abort-on-accept-keyword-changes "${abort_file}"
+    timed_run_or_fail gpur_timeinfo handle_gentoo_sync --abort-on-accept-keyword-changes "${abort_file}"
     if [[ -s ${abort_file} ]]; then
         info "Generating package update reports aborted after ${gpur_timeinfo}, because accept keywords have been changed - rerunning SDK reports generation"
         regenerate_sdk_reports_for_new_state
-        timed_run gpur_timeinfo handle_gentoo_sync
+        timed_run_or_fail gpur_timeinfo handle_gentoo_sync
     fi
     info "Generating package update reports based on emerge reports took ${gpur_timeinfo}"
 }
@@ -346,12 +345,12 @@ function setup_worktrees_in_workdir() {
 
     if [[ -n ${old_gentoo_hash} ]]; then
         info "updating submodules for old state"
-        timed_run swiw_timeinfo submodule_update "${old_state}" "${gentoo_repo}" old
+        timed_run_or_fail swiw_timeinfo submodule_update "${old_state}" "${gentoo_repo}" old
         info "updating submodules for old state took ${swiw_timeinfo}"
     fi
     if [[ -n ${new_gentoo_hash} ]]; then
         info "updating submodules for new state"
-        timed_run swiw_timeinfo submodule_update "${new_state}" "${gentoo_repo}" new
+        timed_run_or_fail swiw_timeinfo submodule_update "${new_state}" "${gentoo_repo}" new
         info "updating submodules for new state took ${swiw_timeinfo}"
     fi
     extend_globals_file "${scripts}" "${old_state}" "${new_state}" "${reports_dir}" "${aux_dir}" "${old_base}" "${new_base}" "${inside_debug}" "${gentoo_repo}"
@@ -1245,7 +1244,7 @@ function generate_sdk_reports() {
 
     }
 
-    timed_run gsr_timeinfo gsr_inner_report_gen
+    timed_run_or_fail gsr_timeinfo gsr_inner_report_gen
     unset -f gsr_inner_report_gen
 
     info "Report generation took ${gsr_timeinfo}"
@@ -1322,14 +1321,14 @@ function regenerate_sdk_reports_for_new_state() {
     if [[ -n ${INSIDE_DEBUG} ]]; then
         inside_sdk_container_args+=( -d )
     fi
-    inside_sdk_container_args+=( --skip-egencache "${reports_dirname}" "${ARCHES[@]}" )
+    inside_sdk_container_args+=( --skip-pmaint "${reports_dirname}" "${ARCHES[@]}" )
     local sdk_run_state="${NEW_STATE}_sdk_run_again"
     local sdk_run_state_branch="${NEW_STATE_BRANCH}-sdk-run-again"
 
     local rsrfns_timeinfo
     setup_worktree_cleanup "${SCRIPTS}" "${sdk_run_state}" "${sdk_run_state_branch}"
     info "setting up worktree for another report generation"
-    timed_run rsrfns_timeinfo setup_worktree_basic "${SCRIPTS}" "${NEW_STATE_BRANCH}" "${sdk_run_state_branch}" "${sdk_run_state}" new
+    timed_run_or_fail rsrfns_timeinfo setup_worktree_basic "${SCRIPTS}" "${NEW_STATE_BRANCH}" "${sdk_run_state_branch}" "${sdk_run_state}" new
     info "setting up worktree for another report generation took ${rsrfns_timeinfo}"
     local pkg_auto_copy
     pkg_auto_copy=$(mktemp --tmpdir="${WORKDIR}" --directory "pkg-auto-copy-again.XXXXXXXX")
@@ -1354,8 +1353,8 @@ function regenerate_sdk_reports_for_new_state() {
     cp -a "${cache_dir}" "${metadata_dir}/md5-cache"
     cp -a "${WORKDIR}/pkg-reports/new/coreos-overlay-cache" "${sdk_run_state}/sdk_container/src/third_party/coreos-overlay/metadata/md5-cache"
 
-    local -i rv=0
-    timed_run rsrfns_timeinfo env \
+    local -i rsrfns_rv=0
+    timed_run rsrfns_timeinfo rsrfns_rv env \
         --chdir "${sdk_run_state}" \
         ./run_sdk_container \
             -C "${SDK_IMAGE}" \
@@ -1364,11 +1363,11 @@ function regenerate_sdk_reports_for_new_state() {
             -m "${pkg_auto_copy}:/mnt/host/source/src/scripts/pkg_auto" \
             --rm \
             ./pkg_auto/inside_sdk_container.sh \
-            "${inside_sdk_container_args[@]}" || rv=$?
+            "${inside_sdk_container_args[@]}"
 
     info "Report generation took ${rsrfns_timeinfo}"
 
-    if [[ ${rv} -ne 0 ]]; then
+    if [[ ${rsrfns_rv} -ne 0 ]]; then
         # Report generation failed, save the generated reports in
         # REPORTS_DIR for further examination by the developer.
         local salvaged_dir salvaged_dir_sdk rsrfns_sdk_run_state_basename
@@ -1378,7 +1377,7 @@ function regenerate_sdk_reports_for_new_state() {
         rm -rf "${salvaged_dir}"
         mkdir -p "${salvaged_dir}"
         {
-            info "run_sdk_container rerun for new finished with exit status ${rv}, printing the warnings below for a clue"
+            info "run_sdk_container rerun for new finished with exit status ${rsrfns_rv}, printing the warnings below for a clue"
             info
             for file in "${sdk_run_state}/${reports_dirname}/"*'-warnings'; do
                 info "from ${file}:"
@@ -1413,8 +1412,7 @@ function generate_sdk_reports_job() {
 
     local gsrj_timeinfo
     info "setting up worktree for report generation"
-    #timed_run gsrj_timeinfo setup_worktree_basic "${SCRIPTS}" "${!state_branch_var_name}" "${sdk_run_state_branch}" "${sdk_run_state}"
-    timed_run gsrj_timeinfo setup_worktree_basic "${SCRIPTS}" "${base}" "${branch}" "${worktree}" "${which}"
+    timed_run_or_fail gsrj_timeinfo setup_worktree_basic "${SCRIPTS}" "${base}" "${branch}" "${worktree}" "${which}"
     info "setting up worktree for report generation took ${gsrj_timeinfo}"
 
     cp -a "${PKG_AUTO_DIR}"/* "${pkg_auto_copy}"

@@ -15,6 +15,7 @@ app-containers/docker-cli !IGNORE!
 app-containers/incus !MANUAL! either search for "Incus @@VERSION@@ has been released" in https://discuss.linuxcontainers.org/ or use https://github.com/lxc/incus/releases/tag/v@@VERSION@@ for patch releases
 app-containers/netavark https://github.com/containers/netavark/releases/tag/v@@VERSION@@
 app-containers/podman https://github.com/podman-container-tools/podman/releases/tag/v@@VERSION@@
+app-crypt/ccid !IGNORE!
 app-crypt/gnupg !MANUAL! search for "Release GnuPG @@VERSION@@"
 app-crypt/gpgme https://raw.githubusercontent.com/gpg/gpgme/refs/tags/gpgme-@@VERSION@@/NEWS
 app-crypt/libmd https://git.hadrons.org/cgit/libmd.git/log/?h=@@VERSION@@

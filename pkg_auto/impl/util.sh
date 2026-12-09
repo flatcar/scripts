@@ -489,7 +489,7 @@ function copy_structs() {
             '-A'*)
                 funcs=${funcs:2}
                 local -n src_map_ref=${val}
-                if [[ ${#src_map_ref[@]} ]]; then
+                if [[ ${#src_map_ref[@]} -eq 0 ]]; then
                     cs_container_var_name='EMPTY_MAP'
                 else
                     gen_varname cs_container_var_name
@@ -508,7 +508,7 @@ function copy_structs() {
                             gen_varname cs_item_var_name
                             "${declare_func}" "${cs_item_var_name}"
                             "${copy_func}" "${cs_item_var_name}" "${item2}"
-                            dest_map_ref["${item}"]=${item2}
+                            dest_map_ref["${item}"]=${cs_item_var_name}
                         done
                     fi
                     unset -n dest_map_ref
@@ -638,16 +638,86 @@ function _escape_sed_impl() {
 # 1 - name of the variable where the time is stored
 # @ - command and parameters
 function timed_run() {
+    local timeinfo_var_name=${1}; shift
+    local ret_var_name=${1}; shift
+
+    if [[ $(type -t "${1}") = 'function' ]]; then
+        if set -o | grep -q '^errexit[[:space:]]\+on$'; then
+            __bashfunc_set_e_timed_run "${timeinfo_var_name}" "${ret_var_name}" "${@}"
+            return 0
+        fi
+    fi
+    __simple_timed_run "${timeinfo_var_name}" "${ret_var_name}" "${@}"
+}
+
+function timed_run_or_fail() {
+    local timeinfo_var_name=${1}; shift
+    # rest are a command and parameters
+
+    local -i trof_rv=0
+    timed_run "${timeinfo_var_name}" trof_rv "${@}"
+    if [[ trof_rv -ne 0 ]]; then
+        fail "${*@Q} failed with exit status ${trof_rv}"
+    fi
+}
+
+# A helper for doing timed runs on bash functions when errexit (set
+# -e) option is enabled. There is some interaction between time and
+# set -e that causes the output of time to land in the stderr of the
+# function when the function fails because of set -e.
+function __bashfunc_set_e_timed_run() {
     local -n timeinfo_ref=${1}; shift
+    local -n ret_ref=${1}; shift
+    local -i outfd errfd
+
+    local rather_unlikely_output='*&^#@^#)(&*_)'
+
+    exec {outfd}>&1 {errfd}>&2
+
+    local line tiorv
+    while read -r line; do
+        if [[ ${line} = "${rather_unlikely_output}"*"${rather_unlikely_output}" ]]; then
+            tiorv=${line}
+            tiorv=${tiorv#"${rather_unlikely_output}"}
+            tiorv=${tiorv%"${rather_unlikely_output}"}
+            case ${tiorv} in
+                'RET:'*)
+                    ret_ref=${tiorv#'RET:'}
+                    ;;
+                'TI:'*)
+                    timeinfo_ref=${tiorv#'TI:'}
+                    ;;
+                *)
+                    echo "${line}"
+                    ;;
+            esac
+        else
+            echo "${line}"
+        fi
+    done < <(
+        set +e
+        (
+            set -e
+            TIMEFORMAT="${rather_unlikely_output}TI:%3lR${rather_unlikely_output}"
+            { time "${@}"; } 2>&1 >&${outfd}
+        )
+        echo "${rather_unlikely_output}RET:${?}${rather_unlikely_output}"
+        set -e
+    ) >&${errfd}
+
+    exec {outfd}>&- {errfd}>&-
+}
+
+function __simple_timed_run() {
+    local -n timeinfo_ref=${1}; shift
+    local -n ret_ref=${1}; shift
     local -i outfd errfd rv=0
 
     exec {outfd}>&1 {errfd}>&2
-    timeinfo_ref=$(TIMEFORMAT='%3lR'; { time "${@}" 1>&${outfd} 2>&${errfd}; } 2>&1) || rv=$?
+    timeinfo_ref=$(TIMEFORMAT='%3lR'; { time "${@}" 1>&${outfd} 2>&${errfd}; } 2>&1) || rv=${?}
     exec {outfd}>&- {errfd}>&-
-    return "${rv}"
+    ret_ref=${rv}
 }
-
-fi
 
 function dump_var() {
     local ignore_if_not_var=''
@@ -713,3 +783,5 @@ function dump_var() {
 function csort() {
     LC_ALL=C sort "${@}"
 }
+
+fi

@@ -51,11 +51,12 @@ git -C "${scripts_repo}" branch --quiet -D "${b1}" "${b2}"
 echo "Gentoo commit for ${old_ref}: ${old_gentoo_hash}"
 echo "Gentoo commit for ${new_ref}: ${new_gentoo_hash}"
 
-function kill_if_inactive() (
+function kill_if_inactive() {
     local silent=''
     if [[ ${1:-} = '--quiet' ]]; then silent=x; shift; fi
     local workdir=${1}; shift
     local timeout=${1}; shift
+    local -n ret_ref=${1}; shift
     # rest is a command and its args
 
     local cmd_type
@@ -66,67 +67,76 @@ function kill_if_inactive() (
 
     local pipe="${workdir}/output_pipe"
     mkfifo "${pipe}"
+    local rvfile="${workdir}/rv"
 
-    # disable job control in this subshell - no need for it and gets
-    # rid of annoying messages printed by bash when subprocess
-    # finishes before waiting for it
-    set +m
-    # disable kill builtin in favor of external program, will use it
-    # for killing the process group
-    enable -n kill
-    # run command as subprocess inside a block to shut up the `[1]
-    # ${PID}` message, also assign it a separate process group, so we
-    # can kill it and its children if need be
-    { setpgid "${@}" &>"${pipe}" & } 2>/dev/null
-    local -i pid=${!} ret=0
-    local REPLY
-    # wait for first message from the command
-    read -r -t "${timeout}" <"${pipe}" || ret=${?}
-    if [[ ret -gt 128 ]]; then
-        local -i pgid to_kill
-        # shellcheck disable=SC2009 # pgrep won't give us process group id
-        pgid=$(ps -o pgid "${pid}" | grep -o '[0-9]*')
-        # avoid sending -1 to kill
-        if [[ pgid -eq 1 ]]; then to_kill=pid; else to_kill=-pgid; fi
-        # timed out, kill the command
-        kill -SIGTERM "${to_kill}"
-    elif [[ ret -eq 0 ]]; then
-        if [[ -n ${silent} ]]; then
-            while read -r; do :; done <"${pipe}"
-        else
-            # print the first message from the command and the rest of
-            # stuff from the pipe
-            echo "${REPLY}"
-            while read -r; do
+    (
+        # disable job control in this subshell - no need for it and gets
+        # rid of annoying messages printed by bash when subprocess
+        # finishes before waiting for it
+        set +m
+        # disable kill builtin in favor of external program, will use it
+        # for killing the process group
+        enable -n kill
+        # run command as subprocess inside a block to shut up the `[1]
+        # ${PID}` message, also assign it a separate process group, so we
+        # can kill it and its children if need be
+        { setpgid "${@}" &>"${pipe}" & } 2>/dev/null
+        local -i pid=${!} ret
+        local REPLY
+        # wait for first message from the command
+        ret=0
+        read -r -t "${timeout}" <"${pipe}" || ret=${?}
+        if [[ ret -gt 128 ]]; then
+            local -i pgid to_kill
+            # shellcheck disable=SC2009 # pgrep won't give us process group id
+            pgid=$(ps -o pgid "${pid}" | grep -o '[0-9]*')
+            # avoid sending -1 to kill
+            if [[ pgid -eq 1 ]]; then to_kill=pid; else to_kill=-pgid; fi
+            # timed out, kill the command
+            #
+            # docs say nothing about its exit status…
+            kill -SIGTERM "${to_kill}" || :
+        elif [[ ret -eq 0 ]]; then
+            if [[ -n ${silent} ]]; then
+                while read -r; do :; done <"${pipe}"
+            else
+                # print the first message from the command and the rest of
+                # stuff from the pipe
                 echo "${REPLY}"
-            done <"${pipe}"
+                while read -r; do
+                    echo "${REPLY}"
+                done <"${pipe}"
+            fi
+        else
+            # nothing to do, command printed nothing and finished before
+            # timeout
+            :
         fi
-    else
-        # nothing to do, command printed nothing and finished before
-        # timeout
-        :
-    fi
 
-    ret=0
-    wait "${pid}" 2>/dev/null || ret=$?
-    rm "${pipe}"
-    return ${ret}
-)
+        ret=0
+        wait "${pid}" 2>/dev/null || ret=$?
+        echo "${ret}" >"${rvfile}"
+    )
+
+    gf_ret=$(<"${rvfile}")
+    rm "${pipe}" "${rvfile}"
+}
 
 function git_fetch() {
     local workdir=${1}; shift
     local repo=${1}; shift
     local git_ref=${1}; shift
 
-    local -i i ret=0 times=5
+    local -i i gf_ret times=5
     local success=''
     for ((i = 0; i < times; ++i)); do
-        kill_if_inactive --quiet "${workdir}" "${github_inactivity}" git -C "${repo}" fetch --depth 1 origin "${git_ref}" || ret=${?}
-        if [[ ret -eq 0 ]]; then
+        gf_ret=0
+        kill_if_inactive --quiet "${workdir}" "${github_inactivity}" gf_ret git -C "${repo}" fetch --depth 1 origin "${git_ref}"
+        if [[ gf_ret -eq 0 ]]; then
             success=x
             break;
-        elif [[ ret -le 128 ]]; then
-            fail "git failed with exit status ${ret}"
+        elif [[ gf_ret -le 128 ]]; then
+            fail "git failed with exit status ${gf_ret}"
         fi
     done
     if [[ -z ${success} ]]; then
@@ -142,14 +152,20 @@ git -C "${gentoo_out_dir}" remote add origin "${gentoo_url}"
 echo "Fetching ${new_gentoo_hash} from ${gentoo_url}"
 
 git_fetch "${dir}" "${gentoo_out_dir}" "${new_gentoo_hash}"
-git -C "${gentoo_out_dir}" worktree add --quiet -b 'gentoo-tmp' "${dir}/gentoo-tmp" FETCH_HEAD
 
-echo "Fetching ${old_gentoo_hash} from ${gentoo_url}"
+if [[ ${new_gentoo_hash} != "${old_gentoo_hash}" ]]; then
+    git -C "${gentoo_out_dir}" worktree add --quiet -b 'gentoo-tmp' "${dir}/gentoo-tmp" FETCH_HEAD
 
-git_fetch "${dir}" "${gentoo_out_dir}" "${old_gentoo_hash}"
-git -C "${gentoo_out_dir}" checkout --quiet FETCH_HEAD
+    echo "Fetching ${old_gentoo_hash} from ${gentoo_url}"
 
-rm -rf "${gentoo_out_dir}/.git" "${dir}/gentoo-tmp/.git"
+    git_fetch "${dir}" "${gentoo_out_dir}" "${old_gentoo_hash}"
+    git -C "${gentoo_out_dir}" checkout --quiet FETCH_HEAD
+    rm -rf "${dir}/gentoo-tmp/.git"
+else
+    git -C "${gentoo_out_dir}" checkout --quiet FETCH_HEAD
+fi
+
+rm -rf "${gentoo_out_dir}/.git"
 
 echo "Assembling a fake Gentoo repo"
 
@@ -158,14 +174,16 @@ touch "${gentoo_out_dir}/.pkg-auto-fake-gentoo-repo"
 git -C "${gentoo_out_dir}" add .
 git -C "${gentoo_out_dir}" commit --quiet -m old
 git -C "${gentoo_out_dir}" tag old
-mv "${gentoo_out_dir}/.git" "${dir}/dotgit"
-# shellcheck disable=SC2115 # we know gentoo_out_dir is not empty at this point
-rm -rf "${gentoo_out_dir}/"{*,.*}
-mv "${dir}/dotgit" "${gentoo_out_dir}/.git"
-touch "${gentoo_out_dir}/.pkg-auto-fake-gentoo-repo"
-cp -a "${dir}/gentoo-tmp/"{*,.*} "${gentoo_out_dir}"
-git -C "${gentoo_out_dir}" add .
-git -C "${gentoo_out_dir}" commit --quiet -m new
+if [[ ${new_gentoo_hash} != "${old_gentoo_hash}" ]]; then
+    mv "${gentoo_out_dir}/.git" "${dir}/dotgit"
+    # shellcheck disable=SC2115 # we know gentoo_out_dir is not empty at this point
+    rm -rf "${gentoo_out_dir}/"{*,.*}
+    mv "${dir}/dotgit" "${gentoo_out_dir}/.git"
+    touch "${gentoo_out_dir}/.pkg-auto-fake-gentoo-repo"
+    cp -a "${dir}/gentoo-tmp/"{*,.*} "${gentoo_out_dir}"
+    git -C "${gentoo_out_dir}" add .
+    git -C "${gentoo_out_dir}" commit --quiet -m new
+fi
 git -C "${gentoo_out_dir}" tag new
 
 echo "Removing workdir"

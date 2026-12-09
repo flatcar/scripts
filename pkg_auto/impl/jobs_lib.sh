@@ -211,7 +211,8 @@ function job_send_input() {
 # Get output from the job. Tries to read a line from standard output,
 # then a line from standard error. If any of the reads returned data,
 # it will repeat the operations. If -m was passed to job_run, then it
-# will only read from standard output.
+# will only read from standard output. To the lines that were read
+# short, appends <<SHORTREAD>>.
 #
 # Parameters:
 #
@@ -221,19 +222,27 @@ function job_get_output() {
     local -n job_ref=${1}; shift
     local -n output_lines_ref=${1}; shift
 
-    local -i outfd=${job_ref[JOB_OUTFD_IDX]} errfd=${job_ref[JOB_ERRFD_IDX]}
+    local -i outfd=${job_ref[JOB_OUTFD_IDX]} errfd=${job_ref[JOB_ERRFD_IDX]} ret
     local REPLY got_output=x
 
     output_lines_ref=()
     while [[ -n ${got_output} ]]; do
         got_output=
         if read -t 0 -u ${outfd}; then
-            read -r -u ${outfd}
+            ret=0
+            read -r -u ${outfd} -t 0.1 || ret=${?}
+            if [[ ${ret} -gt 128 ]]; then
+                REPLY+='<<SHORTREAD>>'
+            fi
             output_lines_ref+=( "${REPLY}" )
             got_output=x
         fi
         if [[ errfd -ne outfd ]] && read -t 0 -u ${errfd}; then
-            read -r -u ${errfd}
+            ret=0
+            read -r -u ${errfd} -t 0.1 || ret=${?}
+            if [[ ${ret} -gt 128 ]]; then
+                REPLY+='<<SHORTREAD>>'
+            fi
             output_lines_ref+=( "${REPLY}" )
             got_output=x
         fi

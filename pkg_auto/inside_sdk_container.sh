@@ -40,7 +40,7 @@ source "${PKG_AUTO_IMPL_DIR}/inside_sdk_container_lib.sh"
 
 debug_args=()
 debug=''
-skip_egencache=''
+skip_pmaint=''
 
 while [[ ${#} -gt 0 ]]; do
     case ${1} in
@@ -53,8 +53,8 @@ while [[ ${#} -gt 0 ]]; do
             print_help
             exit 0
             ;;
-        '--skip-egencache')
-            skip_egencache=x
+        '--skip-pmaint')
+            skip_pmaint=x
             shift
             ;;
         '--')
@@ -173,18 +173,18 @@ if [[ -n ${debug} ]]; then
     set +x
 fi
 
-if [[ -z ${skip_egencache} ]]; then
-    echo "Running egencache for ${main_repo}"
-    timed_run timeinfo generate_cache_for "${debug_args[@]}" "${main_repo}" 2>"${EGENCACHE_W}"
-    echo "Running egencache for ${main_repo} took ${timeinfo}"
-    echo 'Running egencache for coreos-overlay'
-    timed_run timeinfo generate_cache_for "${debug_args[@]}" 'coreos-overlay' 2>>"${EGENCACHE_W}"
-    echo "Running egencache for coreos-overlay took ${timeinfo}"
+if [[ -z ${skip_pmaint} ]]; then
+    echo "Running pmaint regen for ${main_repo}"
+    timed_run_or_fail timeinfo generate_cache_for "${debug_args[@]}" "${main_repo}" 2>"${PMAINT_W}"
+    echo "Running pmaint regen for ${main_repo} took ${timeinfo}"
+    echo 'Running pmaint regen for coreos-overlay'
+    timed_run_or_fail timeinfo generate_cache_for "${debug_args[@]}" 'coreos-overlay' 2>>"${PMAINT_W}"
+    echo "Running pmaint regen for coreos-overlay took ${timeinfo}"
 
     echo 'Copying gentoo cache to reports'
-    copy_cache_to_reports "${debug_args[@]}" "${main_repo}" "${reports_dir}" 2>>"${EGENCACHE_W}"
+    copy_cache_to_reports "${debug_args[@]}" "${main_repo}" "${reports_dir}" 2>>"${PMAINT_W}"
     echo 'Copying coreos-overlay cache to reports'
-    copy_cache_to_reports "${debug_args[@]}" 'coreos-overlay' "${reports_dir}" 2>>"${EGENCACHE_W}"
+    copy_cache_to_reports "${debug_args[@]}" 'coreos-overlay' "${reports_dir}" 2>>"${PMAINT_W}"
 fi
 
 declare -a sdk_extra_packages=() board_extra_packages=() accept_keywords=()
@@ -202,13 +202,13 @@ if [[ ${#accept_keywords[@]} -gt 0 ]]; then
 fi
 
 echo 'Running pretend-emerge to get complete report for SDK'
-timed_run timeinfo package_info_for_sdk "${debug_args[@]}" "${SDK_EO}" "${sdk_extra_packages[@]}" 2>"${SDK_EO_W}"
+timed_run_or_fail timeinfo package_info_for_sdk "${debug_args[@]}" "${SDK_EO}" "${sdk_extra_packages[@]}" 2>"${SDK_EO_W}"
 echo "Running pretend-emerge to get complete report for SDK took ${timeinfo}"
 for arch; do
     be=${arch^^}_BOARD_EO
     bew=${arch^^}_BOARD_EO_W
     echo "Running pretend-emerge to get complete report for ${arch} board"
-    timed_run timeinfo package_info_for_board "${debug_args[@]}" "${arch}" "${!be}" "${board_extra_packages[@]}" 2>"${!bew}"
+    timed_run_or_fail timeinfo package_info_for_board "${debug_args[@]}" "${arch}" "${!be}" "${board_extra_packages[@]}" 2>"${!bew}"
     echo "Running pretend-emerge to get complete report for ${arch} board took ${timeinfo}"
 done
 

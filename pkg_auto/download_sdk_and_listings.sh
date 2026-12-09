@@ -232,7 +232,7 @@ get_valid_arches dsal_arches
 
 for arch in "${dsal_arches[@]}"; do
     if [[ -z ${SKIP_DOCKER} ]] && [[ -n ${PKGS_SDK} ]]; then
-        download_sdk "flatcar-packages-${arch}:${ver_dash}" "flatcar-packages-${arch}-${ver_dash}.tar.${ext}" "${URL_DIR}"
+        download_sdk "flatcar-packages-${arch}:${ver_dash}" "flatcar-packages-${arch}-${ver_dash}" "${URL_DIR}"
     fi
 
     if [[ -z ${SKIP_LISTINGS} ]]; then
