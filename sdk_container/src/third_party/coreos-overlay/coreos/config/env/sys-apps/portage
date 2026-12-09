@@ -1,0 +1,2 @@
+EGIT_OVERRIDE_REPO_PROJ_PORTAGE="https://github.com/chewi/portage.git"
+EGIT_OVERRIDE_BRANCH_PROJ_PORTAGE="buildpkgonly-if-poss"
