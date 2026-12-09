@@ -62,9 +62,8 @@ switch_to_strict_mode
 
 # TODO(marineam): specify the default top-level ebuild in the portage profile.
 # I could have sworn we did that or similar but maybe got lost at some point.
-if [[ $# -eq 0 ]]; then
-  set -- @system coreos-devel/board-packages
-fi
+DEFAULT_ARGS=( @system coreos-devel/board-packages )
+[[ $# -eq 0 ]] && set -- "${DEFAULT_ARGS[@]}"
 
 if [[ -z "${FLAGS_board}" ]]; then
   echo "Error: --board is required."
@@ -121,7 +120,7 @@ fi
 . "${BUILD_LIBRARY_DIR}/oem_sysexts.sh" || exit 1
 
 # Setup all the emerge command/flags.
-EMERGE_FLAGS=( --update --deep --newuse --verbose --backtrack=30 --select )
+EMERGE_FLAGS=( --update --deep --newuse --verbose --backtrack=30 --select --buildpkgonly=if-possible )
 REBUILD_FLAGS=( --verbose )
 EMERGE_CMD=( "emerge-${FLAGS_board}" )
 if [[ "${FLAGS_fetchonly}" -eq "${FLAGS_TRUE}" ]]; then
@@ -294,9 +293,20 @@ fi
 export KBUILD_BUILD_USER="${BUILD_USER:-build}"
 export KBUILD_BUILD_HOST="${BUILD_HOST:-pony-truck.infra.kinvolk.io}"
 
-# Gather a list of packages we build with --buildpkgonly to prevent them from
-# getting cleaned by `eclean --deep packages` below.
+# Gather a full list of packages we would build so that uninstalled binpkgs
+# resulting from --buildpkgonly are not cleaned by `eclean --deep packages`.
 eclean_excludes=$(mktemp) || die_notrace "Couldn't create temporary exclusions file for eclean"
+
+# Glean the category and package names from the --pretend --quiet output for
+# eclean exclusion, taking care to remove binpkg instance numbers that would
+# confuse qatom. eclean only supports excluding packages by name, not version.
+# Ignore failure because errors are swallowed, and it will probably fail later.
+emerge_to_eclean() {
+  "${EMERGE_CMD[@]}" "${EMERGE_FLAGS[@]}" --pretend --quiet --verbose=n "${@}" 2>/dev/null |
+    sed -r -e 's:[^]]+\] ::' -e 's: .*::' -e 's:-[0-9]+$::' |
+    xargs -r qatom -F '%{CATEGORY}/%{PN}' |
+    sort -u >> "${eclean_excludes}" || true
+}
 
 # Build sysext packages from an array of sysext definitions.
 # Usage: build_sysext_packages "description" "${SYSEXT_ARRAY[@]}"
@@ -314,29 +324,25 @@ build_sysext_packages() {
 
     info "Building packages for $sysext_name sysext with USE=$useflags"
     IFS=,
-    qatom -F "%{CATEGORY}/%{PN}" ${package_atoms} >> "${eclean_excludes}"
     for package in $package_atoms; do
-       # --buildpkgonly does not install dependencies, so we install them
-       # separately before building the binary package
-       sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
-         env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
-         "${EMERGE_FLAGS[@]}" \
-         --quiet \
-         --onlydeps \
-         --binpkg-respect-use=y \
-         "${package}"
+      # Get eclean exclusion list for the sysext package.
+      USE="$useflags" emerge_to_eclean --binpkg-respect-use=y "${package}"
 
        sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
          env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
          "${EMERGE_FLAGS[@]}" \
          --quiet \
-         --buildpkgonly \
          --binpkg-respect-use=y \
          "${package}"
     done
     unset IFS
   done
 }
+
+# Get eclean exclusion list for the main package set. We include the default
+# arguments, even if they were not given, so that giving alternative packages
+# does not result in lots of other binpkgs being cleaned.
+emerge_to_eclean "${DEFAULT_ARGS[@]}" "$@"
 
 info "Merging board packages now"
 sudo -E "${EMERGE_CMD[@]}" "${EMERGE_FLAGS[@]}" "$@"
