@@ -19,11 +19,23 @@ jobs:
   post_status_to_pr:
     name: Update PR with status
     if: ${{ toJSON(github.event.check_run.pull_requests) != '[]' && github.event.check_run.app.name == 'Jenkins @ Flatcar' }}
+    outputs:
+      build_version: ${{ steps.jenkins_jobs.outputs.version }}
+      # NOTE these currently only trigger on success
+      packages: ${{ steps.packages.outputs.packages }}
+      images: ${{ steps.images.outputs.images }}
+      qemu: ${{ steps.qemu.outputs.qemu }}
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
     steps:
-    - name: Find Comment
+    - name: Check out workflows to get helper script
+      uses: actions/checkout@v7
+      with:
+        sparse-checkout: |
+          .github/workflows
+
+    - name: Find Previous Comment
       uses: peter-evans/find-comment@v3
       id: find
       with:
@@ -31,36 +43,76 @@ jobs:
         comment-author: 'github-actions[bot]'
         body-includes: "**Jenkins CI Status**"
 
-    # No comment yet, create one that matches the 'body-includes' headline above
-    - name: Create comment
-      if: steps.find.outputs.comment-id == ''
+    - name: (Re)Create comment body header on build start / restart
+      if: ${{ steps.find.outputs.comment-id == '' || startsWith(github.event.check_run.name, 'packages_all_arches') }}
+      run: |
+        name="${{ github.event.check_run.name }}"
+        console="${{ github.event.check_run.details_url }}"
+
+        version="$(echo "${name}" | sed -n 's/.*\[\([^]]\+\)\]/\1/p')"
+        job_url="${console%\/console}"
+
+        {
+          echo "**Jenkins CI Status**"
+          echo "* started: ${{ github.event.check_run.completed_at }}"
+          echo "* version: ${version}"
+          echo "* packages_all_arches job URL: ${job_url}"
+        } >comment-in.md
+
+    - name: Generate comment body
+      env:
+        GITHUB_CONTEXT: ${{ toJson(github) }}
+        PREVIOUS_COMMENT: ${{ steps.find.outputs.comment-body }}
+      run: |
+        [[ -f comment-in.md ]] || printf '%s\n' "$PREVIOUS_COMMENT" > comment-in.md
+        printf '%s\n' "$GITHUB_CONTEXT" > context.json
+        .github/workflows/jenkins-run-generate-report.sh \
+            comment-in.md \
+            context.json \
+        > comment.md
+
+    - name: Post the comment file
       uses: peter-evans/create-or-update-comment@v5
       with:
+        comment-id: ${{ steps.find.outputs.comment-id }}
         issue-number: ${{ github.event.check_run.pull_requests[0].number }}
         edit-mode: replace
-        body: |
-          **Jenkins CI Status**
-          * ${{ github.event.check_run.name }}: ${{ github.event.check_run.conclusion }}
+        body-path: 'comment.md'
 
-    # Comment exists; reset it if this is a new run (CI workflow restarted on existing PR)
-    - name: Update comment
-      if: ${{ steps.find.outputs.comment-id != '' && github.event.check_run.name == 'packages_all_arches' }}
-      uses: peter-evans/create-or-update-comment@v5
-      with:
-        comment-id: ${{ steps.find.outputs.comment-id }}
-        edit-mode: replace
-        body: |
-          **Jenkins CI Status**
-          * ${{ github.event.check_run.name }}: ${{ github.event.check_run.conclusion }}
+    - name: Generate GitHub output from report
+      id: jenkins_jobs
+      run: |
+        echo "version=$(sed -n 's/^\* version: \(.*\)$/\1/p' comment.md)" | tee -a $GITHUB_OUTPUT
+        while IFS=";" read -r step arch result ts_url; do
+          echo "${step// /_}_${arch}=${result}" | tee -a $GITHUB_OUTPUT
+        done < <(sed -n 's/^STEP::\(.*\)$/\1/p' comment.md)
 
-    # Comment exists and this is not a new run; append exit status
-    - name: Update comment
-      if: ${{ steps.find.outputs.comment-id != '' && github.event.check_run.name != 'packages_all_arches' }}
-      uses: peter-evans/create-or-update-comment@v5
-      with:
-        comment-id: ${{ steps.find.outputs.comment-id }}
-        edit-mode: append
-        body: |
-          * ${{ github.event.check_run.name }}: ${{ github.event.check_run.conclusion }}
+    - name: Create packages completion signal
+      if: >
+        ${{ steps.jenkins_jobs.outputs.packages_amd64 == 'success' &&
+            steps.jenkins_jobs.outputs.packages_arm64 == 'success' }}
+      id: packages
+      run: |
+        echo "packages=success" >> $GITHUB_OUTPUT
 
-# TODO: dispatch follow-up workflows, e.g. package version change reporting, CVEs fixed reporting
+    - name: Create images build completion signal
+      if: >
+        ${{ steps.jenkins_jobs.outputs.image_amd64 == 'success' &&
+            steps.jenkins_jobs.outputs.image_arm64 == 'success' }}
+      id: images
+      run: |
+        echo "images=success" >> $GITHUB_OUTPUT
+
+    - name: Create qemu tests completion signal
+      if: >
+        ${{ steps.jenkins_jobs.outputs.test_qemu_uefi_amd64 == 'success' &&
+            steps.jenkins_jobs.outputs.test_qemu_update_amd64 == 'success' &&
+            steps.jenkins_jobs.outputs.test_qemu_amd64 == 'success' &&
+            steps.jenkins_jobs.outputs.test_qemu_uefi_arm64 == 'success' &&
+            steps.jenkins_jobs.outputs.test_qemu_update_arm64 == 'success' &&
+            steps.jenkins_jobs.outputs.test_qemu_arm64 == 'success' }}
+      id: qemu
+      run: |
+        echo "qemu=success" >> $GITHUB_OUTPUT
+
+  # TODO: dispatch reusable workflows, e.g. post-build report generation
