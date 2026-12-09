@@ -46,9 +46,6 @@
 # latest version of the package with the unstable keywords.
 app-crypt/azure-keyvault-pkcs11
 
-# Needed to address a bunch of GHSA issues.
-=app-crypt/tpm2-tools-5.8
-
 # No stable keywords yet because it's new.
 =app-emulation/open-vmdk-0.3.12
 
