@@ -1,13 +1,13 @@
 %global debug_package %{nil}
 %define upstream_name containerd
-%define pmc_base_version 2.3.7
+%define pmc_base_version 2.3.8
 %define pmc_base_release 1
-%define commit_hash 6f589cf13dc01a5b493911355427e05b2ff005d7
+%define commit_hash 016b29729935b9c36a2c20a88ec3a648f8550e2f
 
 Summary: Industry-standard container runtime
 Name: %{upstream_name}2
-Version: 2.3.7
-Release: 3%{?dist}
+Version: 2.3.8
+Release: 2%{?dist}
 License: ASL 2.0
 Group: Tools/Container
 URL: https://www.containerd.io
@@ -21,15 +21,7 @@ Source2: containerd.toml
 Patch0:  multi-snapshotters-support.patch
 Patch1:  tardev-support.patch
 Patch2:  fix-TestCgroupNamespace-cgroupv1.patch
-Patch3:  CVE-2026-37236.patch
-Patch4:  CVE-2026-61801.patch
-Patch5:  CVE-2026-78659.patch
-Patch6:  CVE-2026-78660.patch
-Patch7:  CVE-2026-78669.patch
-Patch8:  CVE-2026-97032.patch
-Patch9:  CVE-2026-81870.patch
-Patch10: erofs-signed-dmverity.patch
-Patch11: erofs-newest-referrer.patch
+Patch3: erofs-dmverity-referrers.patch
 
 %{?systemd_requires}
 
@@ -110,6 +102,15 @@ fi
 %dir /opt/containerd/lib
 
 %changelog
+* Tue Dec 08 2026 Dallas Delaney <dadelan@microsoft.com> - 2.3.8-2
+- Update signed EROFS referrer patch to include mapper race fixes and
+  signature fallback to unsigned EROFS.
+
+* Thu Dec 03 2026 Kanishk Bansal <kanbansal@microsoft.com> - 2.3.8-1
+- Upgrade to 2.3.8 for CVE-2026-128085, CVE-2026-128086, CVE-2026-135844
+- Remove patches for CVE-2026-37236, CVE-2026-61801, CVE-2026-78659, CVE-2026-78660, CVE-2026-78669, CVE-2026-81870, CVE-2026-97032, CVE-2026-116585, CVE-2026-116586, CVE-2026-116587, CVE-2026-116591, fixed in 2.3.8
+- Remove CVE patches fixed in upstream and updated vendored dependencies; retain downstream snapshotter and cgroup-v1 test patches.
+
 * Fri Nov 13 2026 Dallas Delaney <dadelan@microsoft.com> - 2.3.7-3
 - Select the newest dm-verity referrer and tolerate malformed optional metadata
 - Include layer signature digests in signed EROFS snapshot keys

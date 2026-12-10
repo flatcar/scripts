@@ -90,9 +90,9 @@ grep -Fxq -- '--repofrompath=pmc-base,https://packages.microsoft.com/azurelinux/
 grep -Fxq -- '--queryformat=%{name}|%{epoch}:%{version}-%{release}\n' \
     "${work_dir}/dnf5-amd64-args" || fail "Staleness query did not request structured full EVR output"
 
-grep -Fxq 'containerd2|0:2.3.7-1.azl3' <<< "${amd64_output}" ||
+grep -Fxq 'containerd2|0:2.3.8-1.azl3' <<< "${amd64_output}" ||
     fail "containerd2 was not tracked under its macro-expanded RPM name"
-containerd_output="$(replace_package containerd2 'containerd2|0:2.3.8-1.azl3' "${amd64_output}")"
+containerd_output="$(replace_package containerd2 'containerd2|0:2.3.9-1.azl3' "${amd64_output}")"
 if DNF5_ARGS_FILE="${work_dir}/dnf5-containerd2-args" \
     DNF5_OUTPUT="${containerd_output}" DNF5_BIN="${work_dir}/bin/dnf5" BOARD=amd64-usr \
     bash "${CHECKER}" "${work_dir}/root" > "${work_dir}/containerd2.log" 2>&1; then
