@@ -57,7 +57,7 @@ jobs:
           echo "* started: ${{ github.event.check_run.completed_at }}"
           echo "* version: ${version}"
           echo "* packages_all_arches job URL: ${job_url}"
-        } >comment-in.md
+        } | tee comment-in.md
 
     - name: Generate comment body
       env:
@@ -66,7 +66,12 @@ jobs:
       run: |
         [[ -f comment-in.md ]] || printf '%s\n' "$PREVIOUS_COMMENT" > comment-in.md
         printf '%s\n' "$GITHUB_CONTEXT" > context.json
+        # Run the comment generator script and if it fails, run it again with debug output
         .github/workflows/jenkins-run-generate-report.sh \
+            comment-in.md \
+            context.json \
+        > comment.md || \
+        bash -x .github/workflows/jenkins-run-generate-report.sh \
             comment-in.md \
             context.json \
         > comment.md
