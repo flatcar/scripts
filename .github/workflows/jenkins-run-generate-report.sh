@@ -14,9 +14,9 @@ stage_end_ts="$(jq -r '.event.check_run.completed_at' <"${context}")"
 stage_console="$(jq -r '.event.check_run.details_url' <"${context}")"
 
 # First, print the infile header (created by GH action) up to the delimiter.
+#   If no delimiter is present, infile was just (re)created.
 # Then print our delimiter.
-grep -B 999 -E '^----$' "${infile}"
-echo "----"
+grep -B 999 -E '^----$' "${infile}" || { cat "${infile}"; echo "----"; }
 
 # Build start / restart?
 [[ ${stage_name} != packages_all_arches* ]] || exit 0
