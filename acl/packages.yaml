@@ -14,9 +14,6 @@
 # the RPM staging cache even when SPECS/ content is unchanged.
 #
 packages:
-  # --- Ported from Flatcar ------------------------------------------------
-  - coreos-init         # Init scripts, systemd units, generators (autologin fix)
-
   # --- LISA testing dependencies ------------------------------------------
   - stress-ng           # Stress test tool
   - Judy                # Dynamic array library (stress-ng build dep)
