@@ -1,3 +1,4 @@
+- SDK: go ([1.26.11](TODO: either https://go.dev/doc/go1.26 or https://go.dev/doc/devel/release#go1.26.11))
 - base, dev: dbus ([1.16.6](https://gitlab.freedesktop.org/dbus/dbus/-/blob/dbus-1.16.6/NEWS))
 - base, dev: selinux-base ([2.20260922_p1](TODO))
 - base, dev: selinux-base-policy ([2.20260922_p1](TODO))
@@ -8,3 +9,4 @@
 - base, dev: selinux-sssd ([2.20260922_p1](TODO))
 - base, dev: selinux-unconfined ([2.20260922_p1](TODO))
 - base, dev: tpm2-tss ([4.2.3](https://github.com/tpm2-software/tpm2-tss/releases/tag/4.2.3))
+- sysext-python: pip ([26.3](https://raw.githubusercontent.com/pypa/pip/refs/tags/26.3/NEWS.rst))
