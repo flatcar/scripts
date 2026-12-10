@@ -21,6 +21,7 @@ jobs:
     if: ${{ toJSON(github.event.check_run.pull_requests) != '[]' && github.event.check_run.app.name == 'Jenkins @ Flatcar' }}
     outputs:
       build_version: ${{ steps.jenkins_jobs.outputs.version }}
+      head_sha: ${{ steps.head_sha.outputs.head_sha }}
       # NOTE these currently only trigger on success
       packages: ${{ steps.packages.outputs.packages }}
       images: ${{ steps.images.outputs.images }}
@@ -49,17 +50,33 @@ jobs:
         name="${{ github.event.check_run.name }}"
         console="${{ github.event.check_run.details_url }}"
 
-        version="$(echo "${name}" | sed -n 's/.*\[\([^]]\+\)\]/\1/p')"
-        job_url="${console%\/console}"
+        version="$(echo "${name}" | sed -n 's/.*\[version:\([^]]\+\)\]/\1/p')"
+        downstream_view_url="${console%\/console}/cldsv/"
 
         {
+          echo "<!--"
+          echo "HEAD_SHA:${{ github.event.check_run.head_sha }}"
+          echo "-->"
           echo "**Jenkins CI Status**"
           echo "* started: ${{ github.event.check_run.completed_at }}"
           echo "* version: ${version}"
-          echo "* packages_all_arches job URL: ${job_url}"
+          echo "* Pipeline view: ${downstream_view_url}"
         } | tee comment-in.md
 
+    - name: Write previous comment to file if not re-started
+      env:
+        PREVIOUS_COMMENT: ${{ steps.find.outputs.comment-body }}
+      run: |
+        [[ -f comment-in.md ]] || printf '%s\n' "$PREVIOUS_COMMENT" > comment-in.md
+
+    - name: Extract current head sha from comment for validation
+      id: head_sha
+      run: |
+        echo -n "head_sha=" >> $GITHUB_OUTPUT
+        sed -n 's/^HEAD_SHA://p' comment-in.md | tee -a $GITHUB_OUTPUT
+
     - name: Generate comment body
+      if: ${{ steps.head_sha.outputs.head_sha == github.event.check_run.head_sha }}
       env:
         GITHUB_CONTEXT: ${{ toJson(github) }}
         PREVIOUS_COMMENT: ${{ steps.find.outputs.comment-body }}
@@ -77,6 +94,7 @@ jobs:
         > comment.md
 
     - name: Post the comment file
+      if: ${{ steps.head_sha.outputs.head_sha == github.event.check_run.head_sha }}
       uses: peter-evans/create-or-update-comment@v5
       with:
         comment-id: ${{ steps.find.outputs.comment-id }}
@@ -85,6 +103,7 @@ jobs:
         body-path: 'comment.md'
 
     - name: Generate GitHub output from report
+      if: ${{ steps.head_sha.outputs.head_sha == github.event.check_run.head_sha }}
       id: jenkins_jobs
       run: |
         echo "version=$(sed -n 's/^\* version: \(.*\)$/\1/p' comment.md)" | tee -a $GITHUB_OUTPUT
