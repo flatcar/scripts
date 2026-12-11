@@ -490,11 +490,15 @@ print_size_summary() {
 # ── Cleanup helpers ────────────────────────────────────────────────
 
 cleanup_containers() {
+    source "${SCRIPT_DIR}/sdk_lib/sdk_container_common.sh"
     local filter="${1:-name=flatcar-sdk-}"
     info "Cleaning up old containers..."
-    docker ps -a --filter "${filter}" --format "{{.ID}} {{.Names}}" | while read -r id name; do
+    call_docker ps -a --filter "${filter}" --format "{{.ID}} {{.Names}}" | while read -r id name; do
         info "  Removing container: $name ($id)"
-        docker rm -f "$id" 2>/dev/null || true
+        if ! call_docker rm -f "$id"; then
+            error "Failed to remove container: $name ($id)"
+            return 1
+        fi
     done
 }
 

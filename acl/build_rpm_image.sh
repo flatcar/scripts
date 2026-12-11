@@ -136,6 +136,7 @@ fi
 source "${SCRIPT_DIR}/build_library/retry_with_backoff.sh"
 source "${SCRIPT_DIR}/build_library/standalone_sysext_util.sh"
 source "${SCRIPT_DIR}/build_library/rpm/ipe_artifact.sh"
+source "${SCRIPT_DIR}/sdk_lib/sdk_container_common.sh"
 cd "${SCRIPT_DIR}"
 
 # Default configuration
@@ -926,7 +927,7 @@ check_prerequisites() {
     local missing=()
 
     # Check for required commands
-    local required_cmds=(docker)
+    local required_cmds=()
     if [[ "$BUILD_STANDALONE_SYSEXTS" == "true" ]] || [[ "$BUILD_RPMS" == "true" ]]; then
         required_cmds+=(yq)
     fi
@@ -936,22 +937,14 @@ check_prerequisites() {
         fi
     done
 
-    # Azure Linux specific: check for docker-cli
-    if is_azure_linux_3 && ! command -v docker &>/dev/null; then
-        error "Docker CLI not found. On Azure Linux, install with:"
-        error "  sudo tdnf install -y moby-engine docker-cli"
-        exit 1
-    fi
-
     if [[ ${#missing[@]} -gt 0 ]]; then
         error "Missing required commands: ${missing[*]}"
         error "Please install them and try again."
         exit 1
     fi
 
-    # Check Docker is running
-    if ! docker info &>/dev/null; then
-        error "Docker is not running. Please start Docker and try again."
+    if ! check_container_engine; then
+        error "Container engine prerequisites not met"
         exit 1
     fi
 
@@ -1011,14 +1004,17 @@ create_repo() {
     fi
 }
 
-# Cleans up old Docker containers matching a filter pattern.
+# Cleans up old containers matching a filter pattern.
 cleanup_containers() {
     local filter="${1:-name=flatcar-sdk-}"
 
     info "Cleaning up old containers..."
-    docker ps -a --filter "${filter}" --format "{{.ID}} {{.Names}}" | while read -r id name; do
+    call_docker ps -a --filter "${filter}" --format "{{.ID}} {{.Names}}" | while read -r id name; do
         info "  Removing container: $name ($id)"
-        docker rm -f "$id" 2>/dev/null || true
+        if ! call_docker rm -f "$id"; then
+            error "Failed to remove container: $name ($id)"
+            return 1
+        fi
     done
 }
 
@@ -1560,7 +1556,7 @@ main() {
     else 
         info "Skipping SDK container update"
         info "Found the following SDK containers:"
-        docker ps -a --filter "name=flatcar-sdk-" --format "{{.ID}} {{.Names}}"
+        call_docker ps -a --filter "name=flatcar-sdk-" --format "{{.ID}} {{.Names}}"
     fi
 
     # Step 0.5: Clean RPM directories (if requested)

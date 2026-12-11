@@ -7,7 +7,8 @@
 # QoL wrapper around ci-automation test.sh for running Azure kola tests.
 #
 # Requirements:
-# - Docker (for running the Mantle container).
+# - Docker or rootful Podman (for running the Mantle container).
+#   Set CONTAINER_ENGINE=podman to select Podman explicitly.
 # - Azure CLI login: az login
 # - AZURE_SUBSCRIPTION_ID set if you have multiple subscriptions.
 #
@@ -73,7 +74,7 @@ function set_azure_vars() {
   local tenant_id
   tenant_id="$(az account show --subscription "${AZURE_SUBSCRIPTION_ID}" --query tenantId -o tsv)"
 
-  # The Docker container (test.sh) only mounts $PWD as /work.
+  # The test container (test.sh) only mounts $PWD as /work.
   # Copy ~/.azure into the workspace so DefaultAzureCredential can find
   # the CLI tokens inside the container via AZURE_CONFIG_DIR.
   local azure_config_copy=".azure-config"
@@ -114,6 +115,7 @@ EOF
 #--
 
 function run_azure_tests() (
+  source sdk_lib/sdk_container_common.sh
   local arch="${1:-amd64}"
   if [[ $# -gt 0 ]] ; then shift; fi
   local parallel="${1:-4}"
@@ -127,7 +129,7 @@ function run_azure_tests() (
   local tests=""
   if [[ $# -eq 0 ]] ; then
     # List all azure-platform tests, excluding devcontainer, using top-level globs
-    tests="$(docker run "${mantle_container}" \
+    tests="$(call_docker run --rm "${mantle_container}" \
               kola list --platform azure --board="${arch}-usr" \
               | awk '!/^(devcontainer|Test)/ {if ($1 != "") print gensub(/^([^.]+).*/,"\\1",1,$1) ".*"}' | uniq)"
   else
@@ -138,7 +140,7 @@ function run_azure_tests() (
   set_azure_vars "${arch}" "${parallel}"
 
   echo "================================="
-  echo "Using Mantle docker image '${mantle_container}'"
+  echo "Using Mantle image '${mantle_container}' with ${CONTAINER_ENGINE}"
   echo "Architecture: ${arch}"
   echo "Azure location: ${AZURE_LOCATION:-westus2}"
   echo "================================="

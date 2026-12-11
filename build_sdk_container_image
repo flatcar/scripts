@@ -180,13 +180,17 @@ else
 
     $docker container rm -f "${toolchains_container}"
 
-    docker_interface="docker0"
+    network_name="bridge"
+    gateway_format='{{(index .IPAM.Config 0).Gateway}}'
     if "${is_podman}"; then
-      # Make a dummy run without "--net host" here for the interface to be created
-      $docker run --rm alpine
-      docker_interface="cni-podman0"
+      network_name="podman"
+      gateway_format='{{(index .Subnets 0).Gateway}}'
     fi
-    host_ip="$(ip addr show "${docker_interface}" | grep -Po 'inet \K[\d.]+')"
+    host_ip="$(call_docker network inspect "${network_name}" --format "${gateway_format}")"
+    if [[ -z "${host_ip}" ]]; then
+        echo "ERROR: No gateway found for container network '${network_name}'" >&2
+        exit 1
+    fi
     binhost_port="$((1000 + (RANDOM % 55000) ))"
     binhost="${host_ip}:${binhost_port}"
     yell "Building SDK container + board support, toolchain packages served at http://${binhost}"

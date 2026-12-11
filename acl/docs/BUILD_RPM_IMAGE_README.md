@@ -25,7 +25,7 @@ While majority of the RPM logic is agnostic to Azure Linux RPMs, additional work
 
 ### Required Tools
 
-- **Docker**: For SDK container management
+- **Docker or rootful Podman**: For SDK and Mantle container management
 - **libvirt/KVM**: For VM testing (optional but recommended)
 - **virsh**: VM management CLI
 - **expect**: For serial console automation (VM testing)
@@ -76,6 +76,48 @@ sudo usermod -aG docker,libvirt $USER
 ```
 
 **Note**: Group membership requires logout/login or reboot to take effect.
+
+### Using Podman instead of Docker
+
+The host build and validation scripts support rootful Podman. Set
+`CONTAINER_ENGINE=podman` to select it explicitly, including when Docker is also
+installed:
+
+```bash
+# Ubuntu/Debian:
+sudo apt-get install podman
+
+# Azure Linux:
+sudo tdnf install -y podman
+
+export CONTAINER_ENGINE=podman
+sudo -v
+./acl/build_rpm_image.sh --help
+```
+
+Run the scripts as your normal user; they invoke `sudo podman` for container
+operations. Podman does not require the Docker service or Docker group membership.
+The libvirt setup above is still needed for libvirt-based VM testing.
+Unattended builds need permission to invoke rootful Podman without an interactive
+sudo prompt.
+
+`CONTAINER_ENGINE=auto` (the default) prefers Docker when available and otherwise
+uses Podman. `CONTAINER_ENGINE=docker` explicitly selects Docker. The resolved
+choice is exported to child scripts, including SDK image updates and local/Azure
+Kola runners. Rootless Podman is not supported: image building needs host loop
+devices, filesystem mounts, and privileged containers.
+
+Docker, rootful Podman, and rootless Podman have separate local image stores.
+Pull, build, or import SDK and custom Mantle images with the selected engine;
+for example, build a local Mantle image using `sudo podman build -t mantle .`
+in the Mantle checkout. Use fully qualified registry references for remote
+images to avoid interactive short-name resolution. For private registries,
+authenticate as root (for example, `sudo podman login ghcr.io`); CI should use an
+explicit root-readable auth file and the same authentication context for all
+container commands.
+
+This setting changes the host build engine only. It does not replace Docker
+sysexts or Docker-specific tests inside the built VM.
 
 ### SSH Key Setup (Required for VM Access)
 

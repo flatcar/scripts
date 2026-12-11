@@ -140,7 +140,10 @@ function _test_run_impl() {
     local print_give_up=true
     local failed_tests=()
     # A job on each worker prunes old mantle images (docker image prune)
-    echo "docker rm -f '${container_name}'" >> ./ci-cleanup.sh
+    {
+        printf '%q ' "${docker_a[@]}"
+        printf 'rm -f %q\n' "${container_name}"
+    } >> ./ci-cleanup.sh
 
     local image_escaped
     printf -v image_escaped '%q' "${image}"
@@ -183,7 +186,7 @@ function _test_run_impl() {
         #  determine success based on test results (tapfile).
         set +e
         touch sdk_container/.env
-        docker run --pull "${pull_policy}" --rm --name="${container_name}" --privileged --net host -v /dev:/dev \
+        call_docker run --pull "${pull_policy}" --rm --name="${container_name}" --privileged --net host -v /dev:/dev \
           -w /work -v "$PWD":/work \
           -e distro_flag="${distro_flag}" \
           ${AZURE_DISK_URI:+-e AZURE_DISK_URI="${AZURE_DISK_URI}"} \
@@ -198,7 +201,7 @@ function _test_run_impl() {
         # Wrap in set +e / set -e to prevent a failure here from silently
         # terminating the retry loop (the subshell runs under set -e).
         set +e
-        docker run --pull "${pull_policy}" --rm --name="${container_name}" --privileged --net host -v /dev:/dev \
+        call_docker run --pull "${pull_policy}" --rm --name="${container_name}" --privileged --net host -v /dev:/dev \
           -w /work -v "$PWD":/work "${mantle_ref}" \
             ci-automation/test_update_reruns.sh \
                 "${arch}" "${vernum}" "${image}" "${retry}" \

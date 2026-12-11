@@ -12,7 +12,8 @@
 #   the upstream scripts repo.
 #
 # Requirements:
-# - Docker (for running the Mantle container).
+# - Docker or rootful Podman (for running the Mantle container).
+#   Set CONTAINER_ENGINE=podman to select Podman explicitly.
 #
 # Prerequisites:
 # - Flatcar OS image and qemu uefi code to be tested in
@@ -83,6 +84,7 @@ EOF
 #--
 
 function run_local_tests() (
+  source sdk_lib/sdk_container_common.sh
   local arch="${1:-amd64}"
   if [[ $# -gt 0 ]] ; then shift; fi
   local parallel="${1:-2}"
@@ -100,7 +102,7 @@ function run_local_tests() (
   # Using globs will prevent tests to be run which aren't meant for the OS version we're testing.
   # NOTE that update tests get special handling because qemu_update is a separate "platform".
   if [[ $# -eq 0 ]] ; then
-    tests="$(docker run "${mantle_container}" \
+    tests="$(call_docker run --rm "${mantle_container}" \
               kola list --platform qemu --board="${arch}-usr" \
               | awk '!/^(devcontainer|Test)/ {if ($1 != "") print gensub(/^([^.]+).*/,"\\1",1,$1) ".*"}' | uniq)"
     update_tests=true
@@ -118,7 +120,7 @@ function run_local_tests() (
   set_vars "${arch}" "${parallel}"
   
   echo "================================="
-  echo "Using Mantle docker image '${mantle_container}'"
+  echo "Using Mantle image '${mantle_container}' with ${CONTAINER_ENGINE}"
 
   rm -f results.sqlite
 
