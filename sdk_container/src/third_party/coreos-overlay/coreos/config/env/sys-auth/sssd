@@ -3,9 +3,9 @@
 export EXTRA_ECONF="--enable-sss-default-nss-plugin"
 
 cros_post_src_install_flatcar_modifications() {
-    # This is to make sure that some sssd config is always in place.
-    cp -a "${ED}"/etc/sssd/sssd{-example,}.conf
-    fowners sssd:sssd /etc/sssd/sssd.conf
+    # This is to make sure that some sssd config is always in place. Use install
+    # rather than fowners because the acct-* deps are in BDEPEND, not DEPEND.
+    install -v -m 0600 -o sssd -g sssd "${ED}"/etc/sssd/sssd{-example,}.conf || die
 
     # Move pam files to /usr.
     vendorize_pam_files
