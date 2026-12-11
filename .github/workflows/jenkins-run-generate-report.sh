@@ -59,14 +59,19 @@ for step in "${steps[@]}"; do
     verdict="${res%;*}"
     ts_url="${res#*;}"
 
-    empty="false"
+    res=""
     case "$verdict" in
-      success) echo -n "✅";;
-      failure) echo -n "❌";;
-      "") empty="true" ;;
-      *)  echo -n "🤷 (\"${verdict}\")";;
+      success) res="✅";;
+      failure) res="❌";;
+      "") ;;
+      *)  res="🤷 (\"${verdict}\")";;
     esac
-    $empty || echo -n "<br /><sup><sub> ${ts_url} </sub></sup>"
+
+    # Merge result emoji and timestamp into the console link, make ts text small
+    # ( [ts](link) ==> [emoji<sup><sub>ts</sub></sup>](link) )
+    out="${ts_url/\[/\[${res}<sup><sub>}"
+    out="${out/\]/</sub></sup>\]}"
+    [[ -z "$res" ]] || echo -n "${out}"
     echo -n " | "
   done
   echo
