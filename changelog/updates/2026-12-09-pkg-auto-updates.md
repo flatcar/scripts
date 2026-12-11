@@ -1,0 +1,4 @@
+- SDK: go ([1.26.11](https://go.dev/doc/devel/release#go1.26.11))
+- base, dev: dbus ([1.16.6](https://gitlab.freedesktop.org/dbus/dbus/-/blob/dbus-1.16.6/NEWS))
+- base, dev: tpm2-tss ([4.2.3](https://github.com/tpm2-software/tpm2-tss/releases/tag/4.2.3))
+- sysext-python: pip ([26.3](https://raw.githubusercontent.com/pypa/pip/refs/tags/26.3/NEWS.rst))

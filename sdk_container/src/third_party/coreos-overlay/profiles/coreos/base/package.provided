@@ -22,7 +22,7 @@ dev-perl/Locale-gettext-1.70.0_p20181130
 # Pulled in by sys-apps/systemd, breaks the build - the image stage
 # fails with "Failed to resolve typeattributeset statement at
 # /var/lib/selinux/mcs/tmp/modules/400/ntp/cil:120"
-sec-policy/selinux-ntp-2.20250618-r1
+sec-policy/selinux-ntp-2.20260312_p1
 
 # The sys-block/thin-provisioning-tools package depends on it, because
 # of the thin_migrate tool using devicemapper crate that indirectly
