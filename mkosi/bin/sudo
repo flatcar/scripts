@@ -1,0 +1,25 @@
+#!/bin/bash
+# Hooks already run as root, in a sandbox without sudoers or PAM: drop sudo's
+# options (sudo 1.9 parse_args.c) and run the rest verbatim; env applies VAR=val.
+set -euo pipefail
+
+opts="$(getopt -n sudo -o '+Aa:BbC:c:D:Eeg:Hh::iKklNnPp:R:r:SsT:t:U:u:Vv' \
+    -l 'askpass,auth-type:,background,bell,chdir:,chroot:,close-from:,command-timeout:,edit' \
+    -l 'group:,help,host:,list,login,login-class:,no-update,non-interactive,other-user:' \
+    -l 'preserve-env::,preserve-groups,prompt:,remove-timestamp,reset-timestamp,role:' \
+    -l 'set-home,shell,stdin,type:,user:,validate,version' -- "$@")"
+eval set -- "${opts}"
+
+while true; do
+    case "$1" in
+        --) shift; break ;;
+        -[aCcDghpRrTtUu]|--auth-type|--chdir|--chroot|--close-from|--command-timeout|\
+        --group|--help|--host|--login-class|--other-user|--preserve-env|--prompt|\
+        --role|--type|--user)
+            shift 2 ;;
+        *)  shift ;;
+    esac
+done
+
+(( $# )) || exit 0
+exec env -- "$@"
