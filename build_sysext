@@ -33,6 +33,8 @@ DEFINE_string manglefs_script '' \
   "A path to executable that will customize the rootfs of the sysext image."
 DEFINE_boolean generate_pkginfo "${FLAGS_FALSE}" \
   "Generate an additional squashfs '<sysext_name>_pkginfo.raw' with portage package meta-information (/var/db ...). Useful for creating sysext dependencies; see 'base_pkginfo' below."
+DEFINE_boolean generate_sbom "${FLAGS_FALSE}" \
+  "Generate an artifact-only SPDX SBOM and separate Syft discovery evidence."
 DEFINE_string base_pkginfo "" \
   "Colon-separated list of pkginfo squashfs paths / files generated via 'generate_pkginfo' to base this sysext on. The corresponding base sysexts are expected to be merged with the sysext generated."
 DEFINE_string compression "lz4hc" \
@@ -105,6 +107,10 @@ fi
 if [[ ! -f "${FLAGS_squashfs_base}" ]] ; then
   die "Squashfs base '${FLAGS_squashfs_base}' not found."
 fi
+if [[ "${FLAGS_generate_sbom}" = "${FLAGS_TRUE}" ]]; then
+  command -v syft >/dev/null || die "Syft is required for --generate_sbom."
+  command -v jq >/dev/null || die "jq is required for --generate_sbom."
+fi
 
 if [[ -z "${FLAGS_image_builddir}" ]]; then
   FLAGS_image_builddir="$(dirname "${FLAGS_squashfs_base}")/sysext"
@@ -139,6 +145,7 @@ cleanup() {
     "${BUILD_DIR}/${FLAGS_install_root_basename}"
     "${BUILD_DIR}/workdir"
     "${BUILD_DIR}/img-rootfs"
+    "${BUILD_DIR}/sbom-root"
   )
   umount "${dirs[@]}" 2>/dev/null || true
   rm -rf "${dirs[@]}" || true
@@ -280,6 +287,21 @@ if [[ -n "${FLAGS_manglefs_script}" ]]; then
   "${FLAGS_manglefs_script}" "${BUILD_DIR}/${FLAGS_install_root_basename}"
 fi
 
+if [[ "${FLAGS_generate_sbom}" = "${FLAGS_TRUE}" ]]; then
+  # The overlay is unmounted, so this saves only the extension's package records.
+  mkdir -p "${BUILD_DIR}/sbom-root/var/db"
+  cp -a "${BUILD_DIR}/${FLAGS_install_root_basename}/var/db/pkg" "${BUILD_DIR}/sbom-root/var/db/"
+  # Portage ownership can use BaseOS aliases, e.g. /usr/sbin for files in /usr/bin.
+  (
+    cd "${BUILD_DIR}/fs-root"
+    for path in bin sbin lib lib64 usr/sbin; do
+      if [[ -L "${path}" ]]; then
+        cp -a --parents "${path}" "${BUILD_DIR}/sbom-root/"
+      fi
+    done
+  )
+fi
+
 info "Removing non-/usr directories from sysext image"
 for entry in "${BUILD_DIR}/${FLAGS_install_root_basename}"/*; do
   if [[ "${entry}" = */usr ]]; then
@@ -367,6 +389,13 @@ systemd-dissect --read-only \
   --image-policy='root=encrypted+unprotected+absent:usr=encrypted+unprotected+absent' \
   "${BUILD_DIR}/${SYSEXT_ID}.raw" \
   "${BUILD_DIR}/img-rootfs"
+
+if [[ "${FLAGS_generate_sbom}" = "${FLAGS_TRUE}" ]]; then
+  "${SCRIPT_ROOT}/generate_sysext_sbom" \
+    "${SYSEXT_ID}" "${FLATCAR_VERSION}" \
+    "${BUILD_DIR}/img-rootfs" "${BUILD_DIR}/sbom-root" \
+    "${BUILD_DIR}/${SYSEXT_ID}_sbom.json"
+fi
 
 write_contents "${BUILD_DIR}/img-rootfs" "${BUILD_DIR}/${SYSEXT_ID}_contents.txt"
 write_contents_with_technical_details "${BUILD_DIR}/img-rootfs" "${BUILD_DIR}/${SYSEXT_ID}_contents_wtd.txt"
