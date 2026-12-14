@@ -45,43 +45,8 @@ if [[ $# -eq 0 ]]; then
 fi
 # --
 
-function my_board_emerge() {
-  PORTAGE_CONFIGROOT="/build/${FLAGS_board}" SYSROOT="${SYSROOT:-/build/${FLAGS_board}}" ROOT="/build/${FLAGS_board}" sudo -E emerge "${@}"
-}
-# --
+skip_packages="${FLAGS_skip_packages//,/ }"
+[[ -n ${skip_packages} ]] && info "Skipping binpkgs '${skip_packages}' because these are in the skip list."
 
-pkg_build_list=()
-pkg_skipped_list=()
-
-info "Collecting list of binpkgs to build"
-
-# Normally, BDEPENDs are only installed to the SDK, but the point of this script
-# is to install them to the board root because the dev container uses a board
-# profile. This is easily achieved using --root-deps. Since it is still the SDK
-# doing the building, which might have different package versions available to
-# the board profile, we have to be careful not to include SDK BDEPENDs in the
-# list of binary packages to publish, hence the sed call.
-while read -r pkg; do
-  [[ -f /build/${FLAGS_board}/var/lib/portage/pkgs/${pkg}.tbz2 ]] && continue
-  IFS=,
-  for s in ${FLAGS_skip_packages}; do
-    if [[ ${pkg} == ${s}-* ]] ; then
-      pkg_skipped_list+=("${pkg}")
-      continue 2
-    fi
-  done
-  unset IFS
-  pkg_build_list+=("=${pkg}")
-  echo "      =${pkg}"
-done < <(my_board_emerge --pretend --emptytree --root-deps "${@}" |
-         sed -n "/\[ebuild .* to \/build\/${FLAGS_board}\/ /s/^\[[^]]\+\] \([^ :]\+\)*:.*/\1/p")
-# --
-
-if [[ ${#pkg_skipped_list[@]} -gt 0 ]]; then
-  info "Skipping binpkgs '${pkg_skipped_list[*]}' because these are in the skip list."
-fi
-
-pretend=""
-[[ ${FLAGS_pretend} -eq ${FLAGS_TRUE} ]] && pretend="--pretend"
-
-my_board_emerge --buildpkg ${pretend} "${pkg_build_list[@]}"
+[[ ${FLAGS_pretend} -eq ${FLAGS_TRUE} ]] && set -- --pretend "${@}"
+exec "emerge-${FLAGS_board}" --jobs="${NUM_JOBS}" --root-deps --exclude "${skip_packages}" "${@}"
