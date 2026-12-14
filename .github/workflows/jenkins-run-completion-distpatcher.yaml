@@ -85,6 +85,7 @@ jobs:
     - name: Extract current head sha from comment for validation
       id: head_sha_check
       run: |
+        set -x
         pr_report_head_sha="$(sed -n 's/^HEAD_SHA://p' comment-in.md)"
         check="success"
         [[ ${pr_report_head_sha} == "${{ github.event.check_run.head_sha }}" ]] || check="failed"
