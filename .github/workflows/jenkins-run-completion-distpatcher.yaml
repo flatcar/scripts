@@ -76,7 +76,8 @@ jobs:
       env:
         PREVIOUS_COMMENT: ${{ steps.find.outputs.comment-body }}
       run: |
-        [[ -f comment-in.md ]] || printf '%s\n' "$PREVIOUS_COMMENT" > comment-in.md
+        # For some reason, sometimes carriage returns sneak into comments - so we remove them.
+        [[ -f comment-in.md ]] || printf '%s\n' "$PREVIOUS_COMMENT" | sed 's/\r$//' > comment-in.md
 
     # Jenkins does not abort outdated pipeline builds for a PR; these keep running and their pipeline
     # steps happily report step completions to this Action.
