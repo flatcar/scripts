@@ -1,0 +1,6 @@
+- SDK: cmake ([4.3.6](TODO: find an anchor https://cmake.org/cmake/help/v4.3/release/4.3.html))
+- azure, dev: inotify-tools ([4.26.291](https://github.com/inotify-tools/inotify-tools/releases/tag/4.26.291))
+- base, dev: vim ([9.2.1342](https://github.com/vim/vim/commits/v9.2.1342/))
+- sysext-containerd: runc ([1.5.3](TODO))
+- sysext-podman: containers-shortnames ([2025.03.19_p20260615](TODO))
+- sysext-python: markdown-it-py ([4.3.0](TODO))
