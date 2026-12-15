@@ -135,7 +135,7 @@ if [[ "${FLAGS_usepkg}" -eq "${FLAGS_TRUE}" ]]; then
   # so as to avoid unnecessary differences between source
   # and binary builds except for --usepkgonly for speed.
   if [[ "${FLAGS_usepkgonly}" -eq "${FLAGS_TRUE}" ]]; then
-    EMERGE_FLAGS+=( --usepkgonly --rebuilt-binaries n )
+    EMERGE_FLAGS+=( --usepkgonly --rebuilt-binaries n --binpkg-respect-use y )
   else
     EMERGE_FLAGS+=( --usepkg --with-bdeps y )
 
@@ -312,7 +312,6 @@ build_sysext_packages() {
          env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
          "${EMERGE_FLAGS[@]}" \
          --quiet \
-         --binpkg-respect-use=y \
          "${package}"
     done
     unset IFS
