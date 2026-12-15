@@ -236,7 +236,6 @@ create_prod_sysexts() {
     local name pkgs useflags arches
     IFS="|" read -r name pkgs useflags arches <<< "$sysext"
     name="flatcar-$name"
-    local pkg_array=(${pkgs//,/ })
     local arch_array=(${arches//,/ })
     local useflags_array=(${useflags//,/ })
 
@@ -271,7 +270,7 @@ create_prod_sysexts() {
         --image_builddir="${BUILD_DIR}" \
         --install_root_basename="${name}-extra-sysext-rootfs" \
         ${mangle_script:+--manglefs_script=${mangle_script}} \
-        "${name}" "${pkg_array[@]}"
+        "${name}" ${pkgs}
     delta_generator \
       -private_key "/usr/share/update_engine/update-payload-key.key.pem" \
       -new_image "${BUILD_DIR}/${name}.raw" \
