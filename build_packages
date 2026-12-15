@@ -311,7 +311,7 @@ build_sysext_packages() {
        sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
          env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
          "${EMERGE_FLAGS[@]}" \
-         --quiet \
+         --quiet-build \
          "${package}"
     done
     unset IFS
