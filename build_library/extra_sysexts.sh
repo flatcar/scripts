@@ -1,5 +1,5 @@
 EXTRA_SYSEXTS=(
-  "overlaybd|sys-fs/overlaybd,app-containers/accelerated-container-image"
+  "overlaybd|sys-fs/overlaybd app-containers/accelerated-container-image"
   "incus|app-containers/incus"
   "nvidia-drivers-535|x11-drivers/old-nvidia-drivers:0/535|-kernel-open|amd64"
   "nvidia-drivers-535-open|x11-drivers/old-nvidia-drivers:0/535|kernel-open|amd64"
@@ -9,7 +9,7 @@ EXTRA_SYSEXTS=(
   "nvidia-drivers-570-open|x11-drivers/old-nvidia-drivers:0/570|kernel-open|amd64"
   "nvidia-drivers-580|x11-drivers/nvidia-drivers:0/580|-kernel-open|amd64"
   "nvidia-drivers-580-open|x11-drivers/nvidia-drivers:0/580|kernel-open|amd64"
-  "podman|app-containers/podman,net-misc/passt"
-  "python|dev-lang/python,dev-python/pip"
+  "podman|app-containers/podman net-misc/passt"
+  "python|dev-lang/python dev-python/pip"
   "zfs|sys-fs/zfs"
 )
