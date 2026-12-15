@@ -874,6 +874,48 @@ function __mcdl_is_pds_irrelevant() {
     return 1
 }
 
+function __mcdl_license_iuse_stack_diff() {
+    local license_name=${1}; shift
+    local diff_lib_filters_var_name=${1}; shift
+    local old_stack_name=${1}; shift
+    local new_stack_name=${1}; shift
+    local dr_var_name=${1}; shift
+
+    if __mcdl_is_iuse_stack_irrelevant "${diff_lib_filters_var_name}" "${old_stack_name}" && __mcdl_is_iuse_stack_irrelevant "${diff_lib_filters_var_name}" "${new_stack_name}"; then
+        return 0
+    fi
+
+    local old_iuses new_iuses
+    __mcdl_iuse_stack_to_string_for_matching "${old_stack_name}" old_iuses
+    __mcdl_iuse_stack_to_string_for_matching "${new_stack_name}" new_iuses
+
+    if [[ ${old_iuses} = "${new_iuses}" ]]; then
+        return 0
+    fi
+
+    __mcdl_iuse_stack_to_string "${old_stack_name}" old_iuses
+    __mcdl_iuse_stack_to_string "${new_stack_name}" new_iuses
+
+    diff_report_declare local_licenses_dr
+
+    if [[ -z ${new_iuses} ]]; then
+        diff_report_append local_licenses_dr "dropped all USE conditionals"
+    else
+        diff_report_append local_licenses_dr "USE conditionals changed to ${new_iuses}"
+    fi
+
+    local iuse_str=''
+    if [[ -n ${old_iuses} ]]; then
+        iuse_str=" with USE conditionals ${old_iuses}"
+    fi
+
+    diff_report_append "${dr_var_name}" "changes for ${license_name} license${iuse_str}:"
+    diff_report_indent "${dr_var_name}"
+    diff_report_append_diff_report "${dr_var_name}" local_licenses_dr
+    diff_report_dedent "${dr_var_name}"
+    diff_report_unset local_licenses_dr
+}
+
 function __mcdl_pds_diff() {
     local -n old_pds_ref=${1}; shift
     local -n new_pds_ref=${1}; shift
@@ -1746,8 +1788,7 @@ function __mcdl_diff_deps() {
 
         case ${t1} in
             'l')
-                # not interesting
-                :
+                __mcdl_license_iuse_stack_diff "${v1}" "${diff_lib_filters_var_name}" old_iuse_stack new_iuse_stack local_dr
                 ;;
             'i')
                 # This will be stored in prev item and used in 'o'

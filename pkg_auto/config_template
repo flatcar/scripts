@@ -11,15 +11,15 @@ reports: ../../reports
 #
 # Old state serves as an state before the updates.
 #
-# Optional, defaults to origin/main
-#old-base: origin/main
+# Optional, defaults to main
+#old-base: main
 
 # Base scripts branch for new state.
 #
 # New state serves as an state that's either after the updates or to-be-updated.
 #
 # Optional, defaults to old-base value
-#new-base: origin/main
+#new-base: main
 
 # Cleanups mode with semicolon-separated list of extra arguments.
 #

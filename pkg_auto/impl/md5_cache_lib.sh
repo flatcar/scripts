@@ -26,6 +26,7 @@ function evaluate_license_group() {
 
     local -n use_flags_map_ref=${use_flags_map_var_name}
     local -a groups_to_process=( "${license_group_name}" )
+    local -a gathered_licenses=()
 
     local do_process_items
     while [[ ${#groups_to_process[*]} -gt 0 ]]; do
@@ -48,8 +49,14 @@ function evaluate_license_group() {
                             ;;
                     esac
                     if [[ -z ${use_flags_map_ref["${name}"]:-} ]]; then
-                        # TODO: warning
-                        fail "emerge did not report USE flag ${name@Q} to exist in the processed package ($(declare -p "${use_flags_map_var_name}"))"
+                        # This means that the package isn't installed
+                        # in the image type this run pertains to (SDK
+                        # or board), so there is no USE information at
+                        # all. It's probably pointless to process it
+                        # further - let's ignore whatever we have
+                        # gathered so far, we'll gather license info
+                        # in another run for another image type.
+                        return 0
                     fi
                     local -i flag_mode=${use_flags_map_ref["${name}"]}
                     if [[ mode -eq flag_mode ]]; then
@@ -76,7 +83,7 @@ function evaluate_license_group() {
                         groups_to_process+=( "${item_ref:2}" )
                         ;;
                     'l')
-                        used_licenses_ref+=( "${item_ref:2}" )
+                        gathered_licenses+=( "${item_ref:2}" )
                         ;;
                     *)
                         fail "item ${item_ref} is bad"
@@ -88,6 +95,7 @@ function evaluate_license_group() {
         unset -n group_items_ref
         unset -n group_ref
     done
+    used_licenses_ref+=( "${gathered_licenses[@]}" )
 }
 
 #

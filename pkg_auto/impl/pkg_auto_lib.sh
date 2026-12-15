@@ -61,7 +61,7 @@ function setup_workdir_with_config() {
     local -a cfg_cleanups cfg_debug_packages cfg_ignore_packages
 
     # some defaults
-    cfg_old_base='origin/main'
+    cfg_old_base='main'
     cfg_new_base=''
     cfg_cleanups=('ignore')
     cfg_sdk_image_override=''
@@ -287,8 +287,8 @@ function setup_workdir() {
 # the globals file inside WORKDIR.
 #
 # 1 - path to scripts repo
-# 2 - base for the old state worktree (e.g. origin/main)
-# 3 - base for the new state worktree (e.g. origin/main)
+# 2 - base for the old state worktree (e.g. main)
+# 3 - base for the new state worktree (e.g. main)
 # 4 - path to reports directory
 # 5 - path to aux directory
 # 6 - bool for debugging inside SDK container
@@ -439,9 +439,10 @@ function process_profile_updates_directory() {
 
     local bf ps_f co_f pkg f line old new
     local -a fields
-    local -A from_to_f=()
+    local -A from_to_f
     mvm_declare ppud_to_from_set_mvm mvm_mvc_set
     for bf in "${ppud_ordered_names[@]}"; do
+        from_to_f=()
         # coreos-overlay updates may overwrite updates from gentoo,
         # but only from the file of the same name
         ps_f=${NEW_GENTOO}/profiles/updates/${bf}
@@ -942,12 +943,12 @@ function handle_renames() {
     setup_git_env
 
     info 'checking renames'
-    local old new line found file last_file=''
-    local hr_old_e hr_new_e
-    for old in "${!rename_map_ref[@]}"; do
-        new=${rename_map_ref["${old}"]}
-        escape_sed_regexp "${old}" '/' hr_old_e
-        escape_sed_replacement "${new}" '/' hr_new_e
+    local old_qpkg new_qpkg line found file last_file=''
+    local hr_old_qpkg_e hr_new_qpkg_e
+    for old_qpkg in "${!rename_map_ref[@]}"; do
+        new_qpkg=${rename_map_ref["${old_qpkg}"]}
+        escape_sed_regexp "${old_qpkg}" '/' hr_old_qpkg_e
+        escape_sed_replacement "${new_qpkg}" '/' hr_new_qpkg_e
         found=''
         while read -r line; do
             found=x
@@ -955,29 +956,31 @@ function handle_renames() {
             if [[ ${last_file} = "${file}" ]]; then
                 continue
             fi
-            sed -i -e "s/${hr_old_e}/${hr_new_e}/g" "${NEW_STATE}/${file}"
-        done < <(grep_pkg "${NEW_STATE}" "${old}" '.' ":!${GENTOO_SUFFIX}/**" ":!sdk_container/src/third_party/portage-stable/**" ":!${COREOS_OVERLAY_SUFFIX}/metadata/glsa/**" ":!${COREOS_OVERLAY_SUFFIX}/metadata/md5-cache/**")
-        if [[ -d ${NEW_COREOS_OVERLAY}/${old} ]]; then
+            sed -i -e "s/${hr_old_qpkg_e}/${hr_new_qpkg_e}/g" "${NEW_STATE}/${file}"
+        done < <(grep_pkg "${NEW_STATE}" "${old_qpkg}" '.' ":!${GENTOO_SUFFIX}/**" ":!sdk_container/src/third_party/portage-stable/**" ":!${COREOS_OVERLAY_SUFFIX}/metadata/glsa/**" ":!${COREOS_OVERLAY_SUFFIX}/metadata/md5-cache/**")
+        if [[ -d ${NEW_COREOS_OVERLAY}/${old_qpkg} ]]; then
             found=x
             local old_ebuild ebuild_version new_ebuild
-            local old_name=${old#*/} new_name=${new#*/}
-            local new_category=${new%%/*}
+            local old_pkg=${old_qpkg#*/} new_pkg=${new_qpkg#*/}
+            local new_category=${new_qpkg%%/*}
             mkdir -p "${NEW_COREOS_OVERLAY}/${new_category}"
-            git -C "${NEW_STATE}" mv "${COREOS_OVERLAY_SUFFIX}/${old}" "${COREOS_OVERLAY_SUFFIX}/${new}"
-            for old_ebuild in "${NEW_COREOS_OVERLAY}/${new}/${old_name}-"*.ebuild; do
-                ebuild_version=${old_ebuild#"${NEW_COREOS_OVERLAY}/${new}/${old_name}-"}
-                new_ebuild=${NEW_COREOS_OVERLAY}/${new}/${new_name}-${ebuild_version}
-                git -C "${NEW_STATE}" "${old_ebuild}" "${new_ebuild}"
-            done
+            git -C "${NEW_STATE}" mv "${COREOS_OVERLAY_SUFFIX}/${old_qpkg}" "${COREOS_OVERLAY_SUFFIX}/${new_qpkg}"
+            if [[ ${old_pkg} != "${new_pkg}" ]]; then
+                for old_ebuild in "${NEW_COREOS_OVERLAY}/${new_qpkg}/${old_pkg}-"*.ebuild; do
+                    ebuild_version=${old_ebuild#"${NEW_COREOS_OVERLAY}/${new_qpkg}/${old_pkg}-"}
+                    new_ebuild=${NEW_COREOS_OVERLAY}/${new_qpkg}/${new_pkg}-${ebuild_version}
+                    git -C "${NEW_STATE}" mv "${old_ebuild}" "${new_ebuild}"
+                done
+            fi
             manual \
                 '- a package in overlay got renamed, check if it does not break anything (especially inside the renamed ebuild if it uses P, PN, PF or CATEGORY variables):' \
-                "  - old name: ${old}" \
-                "  - new name: ${new}"
+                "  - old name: ${old_qpkg}" \
+                "  - new name: ${new_qpkg}"
         fi
         if [[ -n ${found} ]]; then
-            info "renamed ${old} to ${new}"
+            info "renamed ${old_qpkg} to ${new_qpkg}"
             git -C "${NEW_STATE}" add -u
-            git -C "${NEW_STATE}" commit -s -m "*: Rename ${old} to ${new}"
+            git -C "${NEW_STATE}" commit -s -m "*: Rename ${old_qpkg} to ${new_qpkg}"
         fi
     done
 }
@@ -3038,6 +3041,7 @@ function kvr_read_reports() {
                             "  - package: ${pkg}" \
                             "  - version and slot: ${version_slot}" \
                             "  - string: ${rest}"
+                        break
                     fi
                 done
                 unset -n kv_map_ref
@@ -4043,7 +4047,7 @@ function evaluate_changelog_template() {
                     'VERSION_FIRST_'*)
                         tmp_int=${var#VERSION_FIRST_}
                         if [[ ${#numbers_ref[@]} -le tmp_int ]]; then
-                            join_by ect_tmpstr '.' ${#numbers_ref[@]}
+                            join_by ect_tmpstr '.' ${numbers_ref[@]}
                             result+=${ect_tmpstr}${ect_letter}
                         else
                             join_by ect_tmpstr '.' ${numbers_ref[@]:0:tmp_int}
@@ -4238,7 +4242,7 @@ function generate_ebuild_diff() {
     local new_path="${new_ps}/${new_pkg}/${new_pkg_name}-${new}.ebuild"
 
     local old_ebuild=old/${old_pkg_name}-${old}.ebuild
-    local new_ebuild=old/${new_pkg_name}-${new}.ebuild
+    local new_ebuild=new/${new_pkg_name}-${new}.ebuild
 
     mkdir "${out_dir}/old" "${out_dir}/new"
 
@@ -4282,35 +4286,31 @@ function evaluate_licenses() {
     for pkg_map_name in "${map_names_ref[@]}"; do
         local -n pkg_map_ref=${pkg_map_name}
         kv_map_name=${pkg_map_ref["${pkg_map_key}"]:-}
-        if [[ -z ${kv_map_name} ]]; then
-            # no info about the package in the map, skip this one
-            continue
-        fi
         unset -n pkg_map_ref
-        local -n kv_map_ref=${kv_map_name}
-        use_flags_array_name=${kv_map_ref['USE']:-EMPTY_ARRAY}
-        unset -n kv_map_ref
-        local -n use_flags_array_ref=${use_flags_array_name}
-
         el_use_flags_map=()
-        for use in "${use_flags_array_ref[@]}"; do
-            use=${use//'('/}
-            use=${use//')'/}
-            use=${use//'{'/}
-            use=${use//'}'/}
-            use=${use//'%'/}
-            use=${use//'*'/}
-            mode=IUSE_ENABLED
-            if [[ ${use:0:1} = '-' ]]; then
-                mode=IUSE_DISABLED
-                use=${use:1}
-            fi
-            el_use_flags_map["${use}"]=${mode}
-        done
+        if [[ -n ${kv_map_name} ]]; then
+            local -n kv_map_ref=${kv_map_name}
+            use_flags_array_name=${kv_map_ref['USE']:-EMPTY_ARRAY}
+            unset -n kv_map_ref
+            local -n use_flags_array_ref=${use_flags_array_name}
+            for use in "${use_flags_array_ref[@]}"; do
+                use=${use//'('/}
+                use=${use//')'/}
+                use=${use//'{'/}
+                use=${use//'}'/}
+                use=${use//'%'/}
+                use=${use//'*'/}
+                mode=IUSE_ENABLED
+                if [[ ${use:0:1} = '-' ]]; then
+                    mode=IUSE_DISABLED
+                    use=${use:1}
+                fi
+                el_use_flags_map["${use}"]=${mode}
+            done
+            unset -n use_flags_array_ref
+        fi
 
         evaluate_license_group "${license_group_name}" el_use_flags_map el_used_licenses
-
-        unset -n use_flags_array_ref
     done
 
     local license
@@ -4543,51 +4543,29 @@ function handle_gentoo_sync() {
         return 0
     fi
 
-    local old_head new_head
-    old_head=$(git -C "${OLD_STATE}" rev-parse HEAD)
-    new_head=$(git -C "${NEW_STATE}" rev-parse HEAD)
-
     local -A non_package_updates_set
     non_package_updates_set=()
-    local path in_ps category eclass_name
-    if [[ "${old_head}" != "${new_head}" ]]; then
-        while read -r path; do
-            if [[ ${path} != "${GENTOO_SUFFIX}/"* ]]; then
-                if [[ ${path} != 'sdk_container/src/third_party/portage-stable/'* ]]; then
-                    continue
-                fi
-                in_ps=${path#'sdk_container/src/third_party/portage-stable/'}
-            else
-                in_ps=${path#"${GENTOO_SUFFIX}/"}
-            fi
-            category=${in_ps%%/*}
-            case "${category}" in
-                eclass)
-                    if [[ ${in_ps} != 'eclass/'+([^/])'.eclass' ]]; then
-                        continue
-                    fi
-                    eclass_name=${in_ps}
-                    eclass_name=${eclass_name#'eclass/'}
-                    eclass_name=${eclass_name%'.eclass'}
-                    if [[ -n ${hgs_used_eclasses_set["${eclass_name}"]:-} ]]; then
-                        non_package_updates_set["${in_ps}"]=x
-                    fi
-                    ;;
-                licenses|metadata|profiles|scripts)
-                    non_package_updates_set["${category}"]=x
-                    ;;
-                virtual|*-*)
-                    # Package update, already handled
-                    :
-                    ;;
-                *)
-                    pkg_warn \
-                        "- unexpected updated file" \
-                        "  - ${path}"
-                    ;;
-            esac
-        done < <(git -C "${NEW_STATE}" diff-tree --no-commit-id --name-only -r "${old_head}" "${new_head}")
-    fi
+    local category
+    for category in licenses metadata profiles scripts; do
+        if ! diff --brief --recursive {"${OLD_STATE}","${NEW_STATE}"}"/${GENTOO_SUFFIX}/${category}" &>/dev/null; then
+            non_package_updates_set["${category}"]=x
+        fi
+    done
+    local line eclass_name
+    while read -r line; do
+        if [[ ${line} = 'Only in '*"/${GENTOO_SUFFIX}/eclass:"*'.eclass' ]]; then
+            eclass_name=${line}
+            eclass_name=${eclass_name#': '}
+            eclass_name=${eclass_name%.eclass}
+        elif [[ ${line} = 'Files '*'.eclass differ' ]]; then
+            eclass_name=${line}
+            eclass_name=${eclass_name##*"${GENTOO_SUFFIX}/eclass/"}
+            eclass_name=${eclass_name%'.eclass differ'}
+        fi
+        if [[ -n ${hgs_used_eclasses_set["${eclass_name}"]:-} ]]; then
+            non_package_updates_set["eclass/${eclass_name}.eclass"]=x
+        fi
+    done < <(xdiff --brief --recursive {"${OLD_STATE}","${NEW_STATE}"}"/${GENTOO_SUFFIX}/eclass" 2>/dev/null)
 
     local entry
     for entry in "${!non_package_updates_set[@]}"; do
