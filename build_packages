@@ -301,20 +301,16 @@ build_sysext_packages() {
 
   info "Merging ${description} packages now"
   for sysext in "${sysexts[@]}"; do
-    local sysext_name package_atoms useflags arches
-    IFS="|" read -r sysext_name package_atoms useflags arches <<< "$sysext"
+    local sysext_name pkgs useflags arches
+    IFS="|" read -r sysext_name pkgs useflags arches <<< "$sysext"
     [[ -z ${arches} || ,${arches}, == *,"${ARCH}",* ]] || continue
 
     info "Building packages for $sysext_name sysext with USE=$useflags"
-    IFS=,
-    for package in $package_atoms; do
-       sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
-         env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
-         "${EMERGE_FLAGS[@]}" \
-         --quiet-build \
-         "${package}"
-    done
-    unset IFS
+    sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
+      env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
+      "${EMERGE_FLAGS[@]}" \
+      --quiet-build \
+      ${pkgs}
   done
 }
 
