@@ -227,7 +227,6 @@ IMG_scaleway_DISK_EXTENSION=qcow2
 
 ## stackit
 IMG_stackit_DISK_FORMAT=qcow2
-IMG_stackit_DISK_LAYOUT=vm
 IMG_stackit_OEM_SYSEXT=stackit
 
 ## kubevirt
