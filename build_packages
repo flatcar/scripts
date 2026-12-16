@@ -290,40 +290,49 @@ if [[ "${FLAGS_only_resolve_circular_deps}" -eq "${FLAGS_TRUE}" ]]; then
   exit
 fi
 
-# Build sysext packages from an array of sysext definitions.
-# Usage: build_sysext_packages "description" "${SYSEXT_ARRAY[@]}"
-# Array format: "name|packages|useflags|arches"
-build_sysext_packages() {
-  local description="$1"
-  shift
-  local sysexts=("$@")
-
-  info "Merging ${description} packages now"
-  for sysext in "${sysexts[@]}"; do
-    local sysext_name pkgs useflags arches
-    IFS="|" read -r sysext_name pkgs useflags arches <<< "$sysext"
-    [[ -z ${arches} || ,${arches}, == *,"${ARCH}",* ]] || continue
-
-    info "Building packages for $sysext_name sysext with USE=$useflags"
-    sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
-      env USE="$useflags" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
-      "${EMERGE_FLAGS[@]}" \
-      --quiet-build \
-      ${pkgs}
-  done
-}
-
 info "Merging board packages now"
 sudo -E "${EMERGE_CMD[@]}" "${EMERGE_FLAGS[@]}" "$@"
 
 if [[ $* == "${packages_default[*]}" ]]; then
-  build_sysext_packages "extra sysexts" "${EXTRA_SYSEXTS[@]}"
-
+  # All the sysext packages are built together as much as possible for increased
+  # parallelism and less Portage overhead.
   declare -a oem_sysexts
   get_oem_sysext_matrix "${ARCH}" oem_sysexts
-  if [[ ${#oem_sysexts[@]} -gt 0 ]]; then
-    build_sysext_packages "OEM sysexts" "${oem_sysexts[@]}"
-  fi
+  sysexts=( "${EXTRA_SYSEXTS[@]}" "${oem_sysexts[@]}" )
+
+  info "Merging sysext packages now"
+  while [[ ${#sysexts[@]} -gt 0 ]]; do
+    next_sysexts=() curr_sysext_names=() curr_pkgs=() curr_useflags=
+
+    for sysext in "${sysexts[@]}"; do
+      IFS="|" read -r sysext_name pkgs useflags arches <<< "$sysext"
+      [[ -z ${arches} || ,${arches}, == *,"${ARCH}",* ]] || continue
+
+      # Check whether the USE flags for this sysext contradict any for the other
+      # sysexts we are about to build. If so, save this sysext for next time.
+      maybe_useflags="${curr_useflags}"
+      for useflag in ${useflags}; do
+        if [[ ${useflag:0:1} == - && ${maybe_useflags} == *" ${useflag:1} "* ||
+              ${useflag:0:1} != - && ${maybe_useflags} == *" -${useflag} "* ]]; then
+          next_sysexts+=( "${sysext}" )
+          continue 2
+        else
+          maybe_useflags+=" ${useflag} "
+        fi
+      done
+
+      curr_useflags+=" ${useflags} "
+      curr_sysext_names+=( "${sysext_name}" )
+      curr_pkgs+=( ${pkgs} )
+    done
+
+    info "Building packages for '${curr_sysext_names[*]}' sysexts"
+    sudo --preserve-env=MODULES_SIGN_KEY,MODULES_SIGN_CERT \
+      env USE="${curr_useflags}" FEATURES="-ebuild-locks binpkg-multi-instance" "${EMERGE_CMD[@]}" \
+        "${EMERGE_FLAGS[@]}" --quiet-build "${curr_pkgs[@]}"
+
+    sysexts=( "${next_sysexts[@]}" )
+  done
 fi
 
 info "Removing obsolete packages"
