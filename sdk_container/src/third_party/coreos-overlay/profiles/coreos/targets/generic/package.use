@@ -51,3 +51,7 @@ net-misc/chrony -readline
 # ebuild; this will pull sys-devel/bpf-toolchain, which we put into
 # package.provided in SDK).
 dev-util/bpftool -llvm -clang
+
+# The persistence daemon is useful for headless setups.
+x11-drivers/nvidia-drivers persistenced
+x11-drivers/old-nvidia-drivers persistenced
