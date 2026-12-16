@@ -33,7 +33,7 @@
 =app-containers/podman-6.1*
 
 # We always want the latest version available.
-=app-containers/runc-1.5*
+=app-containers/runc-1.4*
 
 # No stable keywords.
 =app-containers/syft-1.18.1
