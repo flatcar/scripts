@@ -1,0 +1,3 @@
+- azure, dev, sysext-python: urllib3 ([2.8.1](https://github.com/urllib3/urllib3/releases/tag/2.8.1))
+- base, dev: mit-krb5 ([1.22.4](https://web.mit.edu/kerberos/krb5-1.22/krb5-1.22.4.html))
+- base, dev: pam ([1.7.4](TODO))
