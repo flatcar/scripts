@@ -91,6 +91,9 @@ sys-apps/azure-vm-utils
 # Needed for cross fixes.
 =sys-apps/groff-1.25.0
 
+# Grab this release early to address build reliability issues.
+=sys-apps/portage-3.0.84*
+
 # Chewi maintains edk2 in Gentoo, and we generally want the latest.
 sys-firmware/edk2-bin
 
