@@ -1,0 +1,81 @@
+locks: don't drop a held lock on in-process TryAgain
+If the current process already holds a lock on the file, _lock_manager
+closes the new fd and raises TryAgain. Closing any fd for a file
+releases all of the process's fcntl.lockf locks on it, so another
+process can then take the lock.
+
+AsynchronousLock tries an in-process lock first, so this broke parallel
+pkg_pretend with the same package twice in the merge list: the second
+job took the build dir lock and its clean phase removed ${T} while the
+first job's phase was still running.
+
+Keep the fd open until the holder unlocks.
+Signed-off-by: Matt Turner <mattst88@gentoo.org>
+
+References
+- https://github.com/gentoo/portage/commit/b699c8f602d0cfb13c09955f75187059be57f3aa
+- https://github.com/gentoo/portage/pull/1733
+- https://bugs.gentoo.org/984172#c6
+
+diff --git a/lib/portage/locks.py b/lib/portage/locks.py
+index 75e24af4ce..35c5079b14 100644
+--- a/lib/portage/locks.py
++++ b/lib/portage/locks.py
+@@ -55,24 +55,29 @@
+
+
+ class _lock_manager:
+-    __slots__ = ("fd", "inode_key")
++    __slots__ = ("fd", "inode_key", "_parked_fds")
+
+     def __init__(self, fd, fstat_result, path):
+         self.fd = fd
+         self.inode_key = (fstat_result.st_dev, fstat_result.st_ino)
+-        if self.inode_key in _open_inodes:
++        holder = _open_inodes.get(self.inode_key)
++        if holder is not None:
+             # This means that the lock is already held by the current
+             # process, so the caller will have to try again. This case
+             # is encountered with the default fcntl.lockf function, and
+             # with the alternative fcntl.flock function TryAgain is
+-            # raised earlier.
+-            os.close(fd)
++            # raised earlier. Closing fd would release the holder's
++            # fcntl.lockf lock, so keep it open until the holder unlocks.
++            holder._parked_fds.append(fd)
+             raise TryAgain(path)
++        self._parked_fds = []
+         _open_fds[fd] = self
+         _open_inodes[self.inode_key] = self
+
+     def close(self):
+         os.close(self.fd)
++        for fd in self._parked_fds:
++            os.close(fd)
+         del _open_fds[self.fd]
+         del _open_inodes[self.inode_key]
+
+diff --git a/lib/portage/tests/locks/test_lock_nonblock.py b/lib/portage/tests/locks/test_lock_nonblock.py
+index b2780d6ee9..e4b8086e91 100644
+--- a/lib/portage/tests/locks/test_lock_nonblock.py
++++ b/lib/portage/tests/locks/test_lock_nonblock.py
+@@ -1,4 +1,4 @@
+-# Copyright 2011-2024 Gentoo Authors
++# Copyright 2011-2026 Gentoo Authors
+ # Distributed under the terms of the GNU General Public License v2
+
+ import multiprocessing
+@@ -80,6 +80,13 @@ def test_competition_with_same_process(self):
+             self.assertRaises(
+                 TryAgain, portage.locks.lockfile, path, flags=os.O_NONBLOCK
+             )
++            # The failed attempt must not have released the lock.
++            proc = multiprocessing.Process(
++                target=self._lock_subprocess, args=(path, None)
++            )
++            proc.start()
++            proc.join()
++            self.assertEqual(proc.exitcode, os.EX_OK)
+             portage.locks.unlockfile(lock)
+         finally:
+             shutil.rmtree(tempdir)
