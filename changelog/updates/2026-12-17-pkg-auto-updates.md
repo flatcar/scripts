@@ -1,0 +1,1 @@
+- base, dev: shadow ([4.20.5](https://github.com/shadow-maint/shadow/releases/tag/4.20.5))
