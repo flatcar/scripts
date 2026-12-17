@@ -1,3 +1,24 @@
+# TODO: This action YAML has grown too large.
+# Individual jobs could be split into reusable actions in separate files.
+
+# Relevant outputs of below jobs for triggering downstream workflows:
+# build_status: Runs on every build status update from Jenkins.
+#   build_status.outputs.head_sha_check: "success" / "failure". Verifies whether the Jenkins check_run event reports a status for our current PR branch tip, or an event of an outdated step.
+#   build_status.outputs.build_version: The build version as reported by Jenkins, without the channel.
+#   build_status.outputs.channel: The channel included in the build version reported by Jenkins.
+#   build_status.outputs.packages: Set to "success" after both AMD64 and ARM64 packages builds succeeded. Errors are not reported.
+#   build_status.outputs.images: Set to "success" after both AMD64 and ARM64 images builds succeeded. Errors are not reported.
+#   build_status.outputs.qemu: Set to "success" after all AMD64 and ARM64 qemu tests succeeded. Errors are not reported.
+#   build_status.outputs.completed: Set to "true" after all tests succeeded (i.e. the build completed successfully). Errors / build failures are not reported.
+#   build_status.outputs.failed: Set to "true" after a build step failure was reported. ONLY REPORTED ONCE PER BUILD.
+#
+#
+# package_versions: Runs once after image builds completed.
+#   package_versions.outputs.flatcar_version: the actual Flatcar version being built; read from the PR branch's versionfile.
+#   package_versions.outputs.previous_nightly: Version of the previous nightly based on Flatcar version. MAY BE EMPTY.
+#   package_versions.outputs.previous_release: Previous release version relative to Flatcar version.
+
+
 name: "Dispatch events on completion of a Jenkins run"
 on:
   check_run:
@@ -15,8 +36,12 @@ jobs:
       run: |
         echo "$GITHUB_CONTEXT"
 
-  # If the Jenkins check update references a PR, update that PR.
-  post_status_to_pr:
+  # -----------------------------------------
+
+  # Needs a PR to store state.
+  # Capture the overall build status, report to a PR comment.
+  # Creates outputs (for later re-use) concerning build steps.
+  build_status:
     name: Generate outputs for downstream workflows and update PR with status
     if: ${{ toJSON(github.event.check_run.pull_requests) != '[]' && github.event.check_run.app.name == 'Jenkins @ Flatcar' }}
 
@@ -26,12 +51,15 @@ jobs:
       queue: max
 
     outputs:
-      build_version: ${{ steps.jenkins_jobs.outputs.build_version }}
       head_sha_check: ${{ steps.head_sha_check.outputs.head_sha_check }}
+      build_version: ${{ steps.jenkins_jobs.outputs.build_version }}
+      channel: ${{ steps.jenkins_jobs.outputs.channel }}
       # NOTE these currently only trigger on success
       packages: ${{ steps.packages.outputs.packages }}
       images: ${{ steps.images.outputs.images }}
       qemu: ${{ steps.qemu.outputs.qemu }}
+      completed: ${{ steps.completed.outputs.completed }}
+      failed: ${{ steps.failed.outputs.failed }}
 
     runs-on: ubuntu-latest
     permissions:
@@ -68,7 +96,7 @@ jobs:
           echo "-->"
           echo "**Jenkins CI Status**"
           echo "* Started: ${{ github.event.check_run.completed_at }}"
-          echo "* Build version: ${version}"
+          echo "* Channel-version: ${version}"
           echo "* Pipeline view: ${downstream_view_url}"
         } | tee comment-in.md
 
@@ -110,6 +138,19 @@ jobs:
             context.json \
         > comment.md
 
+    - name: Check for a build failure and emit an output on failure (once per build)
+      id: failed
+      if: ${{ steps.head_sha_check.outputs.head_sha_check == 'success' &&
+              github.event.check_run.conclusion == 'failure' }}
+      run: |
+        grep -qE '^FAILURE_REPORTED' comment.md || {
+          # Catch the header delimiter '----' inserted by jenkins-run-generate-report.sh
+          #  and insert our failure reported flag before the delimiter so the flag is preserved
+          #  each time the comment body is rewritten.
+          sed -i '/^----$/i <!--\nFAILURE_REPORTED\n-->' comment.md
+          echo "failed=true" | tee -a $GITHUB_OUTPUT
+        }
+
     - name: Post the comment file
       if: ${{ steps.head_sha_check.outputs.head_sha_check == 'success' }}
       uses: peter-evans/create-or-update-comment@v5
@@ -124,7 +165,8 @@ jobs:
       id: jenkins_jobs
       run: |
         {
-          echo "build_version=$(sed -n 's/^VERSION:\(.*\)$/\1/p' comment.md)"
+          echo "build_version=$(sed -n 's/^VERSION:\(main\|alpha\|beta\|stable\|lts\)-\(.*\)$/\2/p' comment.md)"
+          echo "channel=$(sed -n 's/^VERSION:\(main\|alpha\|beta\|stable\|lts\)-.*/\1/p' comment.md)"
           while IFS=";" read -r step arch result ts_url; do
             echo "${step// /_}_${arch}=${result}"
           done < <(sed -n 's/^STEP::\(.*\)$/\1/p' comment.md)
@@ -159,23 +201,38 @@ jobs:
             steps.jenkins_jobs.outputs.test_qemu_update_amd64 == 'success' &&
             steps.jenkins_jobs.outputs.test_qemu_amd64 == 'success' &&
             steps.jenkins_jobs.outputs.test_qemu_uefi_arm64 == 'success' &&
-            steps.jenkins_jobs.outputs.test_qemu_update_arm64 == 'success' &&
-            steps.jenkins_jobs.outputs.test_qemu_arm64 == 'success' }}
+            steps.jenkins_jobs.outputs.test_qemu_update_arm64 == 'success' }}
       run: |
         echo "qemu=success" >> $GITHUB_OUTPUT
 
-  post_package_version_diffs:
+    # This is triggered by "leaf" tests, i.e. qemu and the AMD64 specific bringhtbox test.
+    # Note that we explicitly ignore test_dispatcher here because that one might get cancelled
+    # by transiently failing tests, and is not reset if test succeed in a re-run.
+    - name: Create build completion signal
+      id: completed
+      if: >
+        ${{ steps.qemu.outputs.qemu == 'success' &&
+            steps.jenkins_jobs.outputs.test_brightbox_amd64 == 'success' &&
+            ! startsWith(github.event.check_run.name, 'test_dispatcher') }}
+      run: |
+        echo "completed=true" >> $GITHUB_OUTPUT
+
+  # -----------------------------------------
+
+  # Compare package versions of current build with the pervious nightly
+  #  and the previous release.
+  # Supplies a number of outputs around build versions.
+  package_versions:
     name: Find previous versions (nightly, release) and post package version changes
+    needs: [ build_status ]
     if: ${{
             toJSON(github.event.check_run.pull_requests) != '[]' &&
             github.event.check_run.app.name == 'Jenkins @ Flatcar' &&
             startsWith(github.event.check_run.name, 'image (') &&
-            needs.post_status_to_pr.outputs.images == 'success'
+            needs.build_status.outputs.images == 'success'
           }}
-    needs: [ post_status_to_pr ]
     outputs:
       flatcar_version:  ${{ steps.versions.outputs.flatcar_version }}
-      channel: ${{ steps.versions.outputs.channel }}
       previous_nightly: ${{ steps.versions.outputs.previous_nigthly }}
       previous_release: ${{ steps.versions.outputs.previous_release }}
 
@@ -191,18 +248,16 @@ jobs:
         sparse-checkout: |
           post-build
 
-    # The build version used by Jenkins includes the channel, and uses
+    # The build version used by Jenkins uses
     #   "...-github-..." while the actual version string is "...+github-..."
-    - name: calculate channel and previous versions
+    - name: calculate previous versions
       id: versions
       env:
         NIGHTLY_BRANCH: ${{ github.event.check_run.check_suite.head_branch }}
       run: |
-        in_version="${{ needs.post_status_to_pr.outputs.build_version }}"
-        channel="$(echo "${in_version}" | sed -e 's/^\(main\|alpha\|beta\|stable\|lts\)-.*/\1/')"
-        flatcar_version="$(echo "${in_version}" | sed -e 's/^\(main\|alpha\|beta\|stable\|lts\)-//' -e 's/^\([0-9.]\+\)-/\1+/')"
+        in_version="${{ needs.build_status.outputs.build_version }}"
+        flatcar_version="$(echo "${in_version}" | sed -e 's/^\([0-9.]\+\)-/\1+/')"
 
-        echo "channel=${channel}" | tee -a $GITHUB_OUTPUT
         echo "flatcar_version=${flatcar_version}" | tee -a $GITHUB_OUTPUT
 
         # Empty results should not abort output generation
@@ -219,10 +274,18 @@ jobs:
     - name: generate package version diff to previous nightly
       run: |
         if [[ -n "${{ steps.versions.outputs.previous_nigthly }}" ]]; then
-          post-build/pkg-build-diff.sh "${{ steps.versions.outputs.previous_nigthly }}" "${{ steps.versions.outputs.flatcar_version }}"
-          mv changes-report-*.md nightly-changes.md
+          if post-build/pkg-build-diff.sh \
+              "${{ steps.versions.outputs.previous_nigthly }}" \
+              "${{ steps.versions.outputs.flatcar_version }}" ; then
+            mv changes-report-*.md nightly-changes.md
+          else
+            {
+              echo 'Diff generation for previous nightly build failed.'
+              echo 'This may e.g. happen when the previous nightly was garbage collected.'
+            } | tee nightly-changes.md
+          fi
         else
-          printf '%s\n' 'No previous nightly build was found.' > nightly-changes.md
+          echo 'No previous nightly build was found.' > nightly-changes.md
         fi
 
     - name: generate package version diff to last release
@@ -267,4 +330,58 @@ jobs:
         edit-mode: replace
         body-path: 'comment.md'
 
-  # TODO: dispatch other reusable workflows, e.g. CVE tracking information, from here
+  # -----------------------------------------
+
+  # Post the nightly updates status to the "package updates" discord channel; once per build only.
+  # Only act on PR status updates where the PR uses "buildbot/update-gentoo-submodule", which is our nightly Gentoo update PR.
+  # Either "success" if all is well, or "failed" if any of the steps failed.
+  post_nightly_update_results_to_discord:
+    name: Post status to Discord.
+    needs: [ build_status ]
+    if: ${{
+            github.event.check_run.pull_requests[0].head.ref == 'buildbot/update-gentoo-submodule' &&
+            github.event.check_run.app.name == 'Jenkins @ Flatcar' &&
+            (
+              needs.build_status.outputs.completed == 'true' ||
+              needs.build_status.outputs.failed == 'true'
+            )
+          }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: extract PR URL
+      id: pr_url
+      run: |
+        echo 'pr_url=https://github.com/flatcar/scripts/pull/${{ github.event.check_run.pull_requests[0].number }}' \
+          | tee -a $GITHUB_OUTPUT
+
+    - name: Report build failure
+      if: ${{ needs.build_status.outputs.failed == 'true' }}
+      run: |
+        {
+          echo -n '{"content": "'
+          echo -n ' 😔 It is my sad duty to report that the nightly Gentoo update'
+          echo -n ' for channel \"${{ needs.build_status.outputs.channel }}\" has failed.'
+          echo -n ' Please refer to the PR ${{ steps.pr_url.outputs.pr_url }} for more information.'
+          echo '"}'
+        } | tee content.json
+
+        curl --fail -H "Content-Type: application/json" \
+          --data @content.json \
+          '${{ secrets.DISCORD_PACKAGE_UPDATES_WEBHOOK }}'
+
+    - name: Report build success
+      if: ${{ needs.build_status.outputs.completed == 'true' }}
+      run: |
+        {
+          echo -n '{"content": "'
+          echo -n ' 🎉 It is my pleasure to report that the nightly Gentoo update'
+          echo -n ' for channel \"${{ needs.build_status.outputs.channel }}\" has SUCCEEDED!'
+          echo -n ' Please have a look at the PR ${{ steps.pr_url.outputs.pr_url }} and consider merging.'
+          echo '"}'
+        } | tee content.json
+
+        curl --fail -H "Content-Type: application/json" \
+          --data @content.json \
+          '${{ secrets.DISCORD_PACKAGE_UPDATES_WEBHOOK }}'
