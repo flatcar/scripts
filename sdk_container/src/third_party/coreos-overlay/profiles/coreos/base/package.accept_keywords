@@ -85,9 +85,6 @@ dev-util/catalyst
 # latest version of the package with the unstable keywords.
 sys-apps/azure-vm-utils
 
-# To address CVE-2026-40553, CVE-2026-40467, CVE-2026-40468.
-=sys-apps/gawk-5.4.1-r1
-
 # Needed for cross fixes.
 =sys-apps/groff-1.25.0
 
