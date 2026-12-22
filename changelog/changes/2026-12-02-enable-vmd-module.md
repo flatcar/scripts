@@ -1,0 +1,1 @@
+- Enabled the Intel Volume Management Device driver (`CONFIG_VMD`) as a module for amd64 images, so that NVMe drives behind VMD are now visible when VMD is enabled in the firmware ([scripts#4416](https://github.com/flatcar/scripts/pull/4416))
