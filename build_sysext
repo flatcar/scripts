@@ -109,8 +109,8 @@ fi
 if [[ -z "${FLAGS_image_builddir}" ]]; then
   FLAGS_image_builddir="$(dirname "${FLAGS_squashfs_base}")/sysext"
 fi
+mkdir -p "${FLAGS_image_builddir}"
 BUILD_DIR=$(realpath "${FLAGS_image_builddir}")
-mkdir -p "${BUILD_DIR}"
 
 source "${BUILD_LIBRARY_DIR}/toolchain_util.sh" || exit 1
 source "${BUILD_LIBRARY_DIR}/board_options.sh" || exit 1

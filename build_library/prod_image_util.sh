@@ -229,53 +229,100 @@ create_prod_tar() {
   sudo losetup --detach "${lodev}"
 }
 
+create_prod_sysext() {
+  local sysext="$1"
+  local image_sysext_base="$2"
+
+  local name pkgs useflags arches
+  IFS="|" read -r name pkgs useflags arches <<< "$sysext"
+  name="flatcar-$name"
+  local arch_array=(${arches//,/ })
+  local useflags_array=(${useflags//,/ })
+
+  local mangle_script="${BUILD_LIBRARY_DIR}/sysext_mangle_${name}"
+  if [[ ! -x "${mangle_script}" ]]; then
+    mangle_script=
+  fi
+
+  if [[ -n "$arches" ]]; then
+    should_skip=1
+    for arch in "${arch_array[@]}"; do
+      if [[ $arch == "$ARCH" ]]; then
+        should_skip=0
+      fi
+    done
+    if [[ $should_skip -eq 1 ]]; then
+      return
+    fi
+  fi
+
+  sudo rm -f -- "${BUILD_DIR}/${name}.raw" \
+      "${BUILD_DIR}/flatcar-test-update-${name}.gz" \
+      "${BUILD_DIR}/${name}_*"
+
+  # we use -E to pass the USE flags, but also MODULES_SIGN variables
+  #
+  # The --install_root_basename="${name}-extra-sysext-rootfs" flag
+  # is important - it sets the name of a rootfs directory, which is
+  # used to determine the package target in
+  # coreos/base/profile.bashrc
+  USE="${useflags_array[*]}" sudo -E "${SCRIPT_ROOT}/build_sysext" --board="${BOARD}" \
+      --squashfs_base="${BUILD_DIR}/${image_sysext_base}" \
+      --image_builddir="${BUILD_DIR}/sysext/${name}" \
+      --install_root_basename="${name}-extra-sysext-rootfs" \
+      ${mangle_script:+--manglefs_script=${mangle_script}} \
+      "${name}" ${pkgs}
+  delta_generator \
+    -private_key "/usr/share/update_engine/update-payload-key.key.pem" \
+    -new_image "${BUILD_DIR}/${name}.raw" \
+    -out_file "${BUILD_DIR}/flatcar_test_update-${name}.gz"
+}
+
 create_prod_sysexts() {
   local image_name="$1"
   local image_sysext_base="${image_name%.bin}_sysext.squashfs"
-  for sysext in "${EXTRA_SYSEXTS[@]}"; do
-    local name pkgs useflags arches
-    IFS="|" read -r name pkgs useflags arches <<< "$sysext"
-    name="flatcar-$name"
-    local arch_array=(${arches//,/ })
-    local useflags_array=(${useflags//,/ })
+  [[ $(type -t prll) == function ]] || . /etc/profile.d/prll.sh
+  prll -s 'NUM_JOBS=1 create_prod_sysext "$1" "${image_sysext_base}"' "${EXTRA_SYSEXTS[@]}"
+}
 
-    local mangle_script="${BUILD_LIBRARY_DIR}/sysext_mangle_${name}"
-    if [[ ! -x "${mangle_script}" ]]; then
-      mangle_script=
-    fi
+create_oem_sysext() {
+  local sysext="$1"
+  local image_sysext_base="$2"
+  local overlay_path="$3"
 
-    if [[ -n "$arches" ]]; then
-      should_skip=1
-      for arch in "${arch_array[@]}"; do
-        if [[ $arch == "$ARCH" ]]; then
-          should_skip=0
-        fi
-      done
-      if [[ $should_skip -eq 1 ]]; then
-        continue
-      fi
-    fi
+  local name metapkg useflags
+  IFS="|" read -r name metapkg useflags <<< "${sysext}"
 
-    sudo rm -f "${BUILD_DIR}/${name}.raw" \
-	"${BUILD_DIR}/flatcar-test-update-${name}.gz" \
-	"${BUILD_DIR}/${name}_*"
-    # we use -E to pass the USE flags, but also MODULES_SIGN variables
-    #
-    # The --install_root_basename="${name}-extra-sysext-rootfs" flag
-    # is important - it sets the name of a rootfs directory, which is
-    # used to determine the package target in
-    # coreos/base/profile.bashrc
-    USE="${useflags_array[*]}" sudo -E "${SCRIPT_ROOT}/build_sysext" --board="${BOARD}" \
-        --squashfs_base="${BUILD_DIR}/${image_sysext_base}" \
-        --image_builddir="${BUILD_DIR}" \
-        --install_root_basename="${name}-extra-sysext-rootfs" \
-        ${mangle_script:+--manglefs_script=${mangle_script}} \
-        "${name}" ${pkgs}
-    delta_generator \
-      -private_key "/usr/share/update_engine/update-payload-key.key.pem" \
-      -new_image "${BUILD_DIR}/${name}.raw" \
-      -out_file "${BUILD_DIR}/flatcar_test_update-${name}.gz"
-  done
+  # Check for manglefs script in the package's files directory
+  local mangle_script="${overlay_path}/${metapkg}/files/manglefs.sh"
+  if [[ ! -x "${mangle_script}" ]]; then
+    mangle_script=
+  fi
+
+  sudo rm -f -- "${BUILD_DIR}/${name}.raw" \
+      "${BUILD_DIR}/flatcar_test_update-${name}.gz" \
+      "${BUILD_DIR}/${name}_"*
+
+  info "Building OEM sysext ${name} with USE=${useflags}"
+  # The --install_root_basename="${name}-oem-sysext-rootfs" flag is
+  # important - it sets the name of a rootfs directory, which is
+  # used to determine the package target in
+  # coreos/base/profile.bashrc
+  #
+  # OEM sysexts use no compression here since they will be stored
+  # in a compressed OEM partition.
+  USE="${useflags}" sudo -E "${SCRIPT_ROOT}/build_sysext" --board="${BOARD}" \
+      --squashfs_base="${BUILD_DIR}/${image_sysext_base}" \
+      --image_builddir="${BUILD_DIR}/sysext/${name}" \
+      --metapkgs="${metapkg}" \
+      --install_root_basename="${name}-oem-sysext-rootfs" \
+      --compression=none \
+      ${mangle_script:+--manglefs_script="${mangle_script}"} \
+      "${name}"
+  delta_generator \
+    -private_key "/usr/share/update_engine/update-payload-key.key.pem" \
+    -new_image "${BUILD_DIR}/${name}.raw" \
+    -out_file "${BUILD_DIR}/flatcar_test_update-${name}.gz"
 }
 
 create_oem_sysexts() {
@@ -300,41 +347,8 @@ create_oem_sysexts() {
       mapfile -t oem_sysexts < <(printf '%s\n' "${oem_sysexts[@]}" | grep '^oem-\('"${requested_oem_sysexts_csv//,/'\|'}"'\)|')
   fi
 
-  local sysext name metapkg useflags
-  for sysext in "${oem_sysexts[@]}"; do
-    IFS="|" read -r name metapkg useflags <<< "${sysext}"
-
-    # Check for manglefs script in the package's files directory
-    local mangle_script="${overlay_path}/${metapkg}/files/manglefs.sh"
-    if [[ ! -x "${mangle_script}" ]]; then
-      mangle_script=
-    fi
-
-    sudo rm -f "${BUILD_DIR}/${name}.raw" \
-        "${BUILD_DIR}/flatcar_test_update-${name}.gz" \
-        "${BUILD_DIR}/${name}_"*
-
-    info "Building OEM sysext ${name} with USE=${useflags}"
-    # The --install_root_basename="${name}-oem-sysext-rootfs" flag is
-    # important - it sets the name of a rootfs directory, which is
-    # used to determine the package target in
-    # coreos/base/profile.bashrc
-    #
-    # OEM sysexts use no compression here since they will be stored
-    # in a compressed OEM partition.
-    USE="${useflags}" sudo -E "${SCRIPT_ROOT}/build_sysext" --board="${BOARD}" \
-        --squashfs_base="${BUILD_DIR}/${image_sysext_base}" \
-        --image_builddir="${BUILD_DIR}" \
-        --metapkgs="${metapkg}" \
-        --install_root_basename="${name}-oem-sysext-rootfs" \
-        --compression=none \
-        ${mangle_script:+--manglefs_script="${mangle_script}"} \
-        "${name}"
-    delta_generator \
-      -private_key "/usr/share/update_engine/update-payload-key.key.pem" \
-      -new_image "${BUILD_DIR}/${name}.raw" \
-      -out_file "${BUILD_DIR}/flatcar_test_update-${name}.gz"
-  done
+  [[ $(type -t prll) == function ]] || . /etc/profile.d/prll.sh
+  prll -s 'NUM_JOBS=1 create_oem_sysext "$1" "${image_sysext_base}" "${overlay_path}"' "${oem_sysexts[@]}"
 }
 
 sbsign_prod_image() {
