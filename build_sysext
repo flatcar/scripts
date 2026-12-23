@@ -109,8 +109,9 @@ fi
 if [[ -z "${FLAGS_image_builddir}" ]]; then
   FLAGS_image_builddir="$(dirname "${FLAGS_squashfs_base}")/sysext"
 fi
+mkdir -p "${FLAGS_image_builddir}"
 BUILD_DIR=$(realpath "${FLAGS_image_builddir}")
-mkdir -p "${BUILD_DIR}"
+MNTS_DIR="${BUILD_DIR}/${SYSEXT_ID}-mounts"
 
 source "${BUILD_LIBRARY_DIR}/toolchain_util.sh" || exit 1
 source "${BUILD_LIBRARY_DIR}/board_options.sh" || exit 1
@@ -134,19 +135,8 @@ _get_sysext_arch() {
 }
 
 cleanup() {
-  local dirs=(
-    "${BUILD_DIR}/fs-root"
-    "${BUILD_DIR}/${FLAGS_install_root_basename}"
-    "${BUILD_DIR}/workdir"
-    "${BUILD_DIR}/img-rootfs"
-  )
-  umount "${dirs[@]}" 2>/dev/null || true
-  rm -rf "${dirs[@]}" || true
-  if [[ -d "${BUILD_DIR}/base-pkginfo" ]] ; then
-    umount "${BUILD_DIR}/base-pkginfo"/* 2>/dev/null || true
-    rm -rf "${BUILD_DIR}/base-pkginfo" || true
-  fi
-  rm -rf "${BUILD_DIR}/img-pkginfo"
+  umount "${MNTS_DIR}"/*/*/ "${MNTS_DIR}"/*/ 2>/dev/null || true
+  rm -rf -- "${MNTS_DIR}"
 }
 
 # Set up trap to execute cleanup() on script exit
@@ -154,6 +144,7 @@ trap cleanup EXIT
 
 ARCH=$(_get_sysext_arch "${FLAGS_board}")
 cleanup
+mkdir "${MNTS_DIR}"
 
 # If we need to handle pkginfo squashfs files, create mount points under
 # ${BUILD_DIR}/base-pkginfo, mount the squashfs images, and add the mount paths to
@@ -169,7 +160,7 @@ if [[ -n "${FLAGS_base_pkginfo}" ]] ; then
     fi
 
     pfile="$(basename "${ppath}")"
-    pmdir="${BUILD_DIR}/base-pkginfo/${pfile}"
+    pmdir="${MNTS_DIR}/base-pkginfo/${pfile}"
     mkdir -p "${pmdir}"
     mount -rt squashfs -o loop,nodev "${ppath}" "${pmdir}"
     pkginfo_lowerdirs="${pkginfo_lowerdirs}:${pmdir}"
@@ -177,18 +168,18 @@ if [[ -n "${FLAGS_base_pkginfo}" ]] ; then
   done
 fi
 
-mkdir "${BUILD_DIR}/fs-root"
-mount -rt squashfs -o loop,nodev "${FLAGS_squashfs_base}" "${BUILD_DIR}/fs-root"
-mkdir "${BUILD_DIR}/${FLAGS_install_root_basename}"
-mkdir "${BUILD_DIR}/workdir"
-mount -t overlay overlay -o lowerdir="${BUILD_DIR}/fs-root${pkginfo_lowerdirs}",upperdir="${BUILD_DIR}/${FLAGS_install_root_basename}",workdir="${BUILD_DIR}/workdir" "${BUILD_DIR}/${FLAGS_install_root_basename}"
+mkdir "${MNTS_DIR}/fs-root"
+mount -rt squashfs -o loop,nodev "${FLAGS_squashfs_base}" "${MNTS_DIR}/fs-root"
+mkdir "${MNTS_DIR}/${FLAGS_install_root_basename}"
+mkdir "${MNTS_DIR}/workdir"
+mount -t overlay overlay -o lowerdir="${MNTS_DIR}/fs-root${pkginfo_lowerdirs}",upperdir="${MNTS_DIR}/${FLAGS_install_root_basename}",workdir="${MNTS_DIR}/workdir" "${MNTS_DIR}/${FLAGS_install_root_basename}"
 
 REPO_BUILD_ID=$(source "${REPO_MANIFESTS_DIR}/version.txt"; echo "$FLATCAR_BUILD_ID")
 REPO_FLATCAR_VERSION=$(source "${REPO_MANIFESTS_DIR}/version.txt"; echo "$FLATCAR_VERSION")
-VERSION_BOARD=$(source "${BUILD_DIR}/fs-root/usr/lib/os-release" && echo "$VERSION")
+VERSION_BOARD=$(source "${MNTS_DIR}/fs-root/usr/lib/os-release" && echo "$VERSION")
 
 if [[ -z $REPO_BUILD_ID ]] && [[ ${COREOS_OFFICIAL:-0} -ne 1 ]]; then
-    BASE_SQUASHFS_BUILD_ID=$(source "${BUILD_DIR}/fs-root/usr/lib/os-release" && echo -n "$BUILD_ID")
+    BASE_SQUASHFS_BUILD_ID=$(source "${MNTS_DIR}/fs-root/usr/lib/os-release" && echo -n "$BUILD_ID")
     info "This is a dev rebuild of an official release tag: No BUILD ID set in '${REPO_MANIFESTS_DIR}/version.txt'.  Will use base squashfs BUILD ID for version check."
     info "Repo root FLATCAR_VERSION is '$REPO_FLATCAR_VERSION', squashfs build ID is '$BASE_SQUASHFS_BUILD_ID'"
     FLATCAR_VERSION="${REPO_FLATCAR_VERSION}${BASE_SQUASHFS_BUILD_ID:++}${BASE_SQUASHFS_BUILD_ID}"
@@ -221,7 +212,7 @@ info "Building '${SYSEXT_ID}' sysext with (meta-)packages '${@}' in '${BUILD_DIR
 for package; do
   echo "Installing package into sysext image: $package"
   FEATURES="-ebuild-locks binpkg-multi-instance" emerge \
-    --root="${BUILD_DIR}/${FLAGS_install_root_basename}" \
+    --root="${MNTS_DIR}/${FLAGS_install_root_basename}" \
     --config-root="/build/${FLAGS_board}"  \
     --sysroot="/build/${FLAGS_board}"  \
     --usepkgonly \
@@ -235,26 +226,26 @@ done
 # If there's only one package, grab its metadata for the sysext.
 unset PVR HOMEPAGE SYSEXT_NAME
 if [[ ${#} -eq 1 ]]; then
-  CPV=$(portageq best_version "${BUILD_DIR}/${FLAGS_install_root_basename}" "$1")
-  IFS=$'\n' read -r -d '' PVR HOMEPAGE SYSEXT_NAME < <(portageq metadata "${BUILD_DIR}/${FLAGS_install_root_basename}" installed "${CPV}" PVR HOMEPAGE SYSEXT_NAME; printf '\0')
+  CPV=$(portageq best_version "${MNTS_DIR}/${FLAGS_install_root_basename}" "$1")
+  IFS=$'\n' read -r -d '' PVR HOMEPAGE SYSEXT_NAME < <(portageq metadata "${MNTS_DIR}/${FLAGS_install_root_basename}" installed "${CPV}" PVR HOMEPAGE SYSEXT_NAME; printf '\0')
 fi
 
 # Make squashfs generation more reproducible.
-export SOURCE_DATE_EPOCH=$(stat -c '%Y' "${BUILD_DIR}/fs-root/usr/lib/os-release")
+export SOURCE_DATE_EPOCH=$(stat -c '%Y' "${MNTS_DIR}/fs-root/usr/lib/os-release")
 
 # Unmount in order to get rid of the overlay
-umount "${BUILD_DIR}/${FLAGS_install_root_basename}"
+umount "${MNTS_DIR}/${FLAGS_install_root_basename}"
 
 if [[ "$FLAGS_generate_pkginfo" = "${FLAGS_TRUE}" ]] ; then
   info "  Creating pkginfo squashfs '${BUILD_DIR}/${SYSEXT_ID}_pkginfo.raw'"
-  mkdir -p "${BUILD_DIR}/img-pkginfo/var/db"
-  cp -R "${BUILD_DIR}/${FLAGS_install_root_basename}/var/db/pkg" "${BUILD_DIR}/img-pkginfo/var/db/"
-  mksquashfs "${BUILD_DIR}/img-pkginfo" "${BUILD_DIR}/${SYSEXT_ID}_pkginfo.raw" \
+  mkdir -p "${MNTS_DIR}/img-pkginfo/var/db"
+  cp -R "${MNTS_DIR}/${FLAGS_install_root_basename}/var/db/pkg" "${MNTS_DIR}/img-pkginfo/var/db/"
+  mksquashfs "${MNTS_DIR}/img-pkginfo" "${BUILD_DIR}/${SYSEXT_ID}_pkginfo.raw" \
               -noappend -xattrs-exclude '^btrfs.' -comp zstd -Xcompression-level 22 -b 512k
 fi
 
 info "Writing ${SYSEXT_ID}_packages.txt"
-ROOT="${BUILD_DIR}/${FLAGS_install_root_basename}" PORTAGE_CONFIGROOT="/build/${FLAGS_board}" \
+ROOT="${MNTS_DIR}/${FLAGS_install_root_basename}" PORTAGE_CONFIGROOT="/build/${FLAGS_board}" \
       equery --no-color list --format '$cpv::$repo' '*' > "${BUILD_DIR}/${SYSEXT_ID}_packages.txt"
 
 
@@ -265,7 +256,7 @@ if [[ "${FLAGS_strip_binaries}" = "${FLAGS_TRUE}" ]]; then
     info "Stripping all non-stripped binaries in sysext using '${strip}'"
 
     # Find all non-stripped binaries, remove ':' from filepath, and strip 'em
-    find "${BUILD_DIR}/${FLAGS_install_root_basename}" -exec file \{\} \; \
+    find "${MNTS_DIR}/${FLAGS_install_root_basename}" -exec file \{\} \; \
          | awk '/not stripped/ {print substr($1, 1, length($1)-1)}' \
          | while read bin; do
                 info "     ${strip} ${bin}"
@@ -277,26 +268,26 @@ if [[ -n "${FLAGS_manglefs_script}" ]]; then
   if [[ ! -x "${FLAGS_manglefs_script}" ]]; then
     die "${FLAGS_manglefs_script} is not executable"
   fi
-  "${FLAGS_manglefs_script}" "${BUILD_DIR}/${FLAGS_install_root_basename}"
+  "${FLAGS_manglefs_script}" "${MNTS_DIR}/${FLAGS_install_root_basename}"
 fi
 
 info "Removing non-/usr directories from sysext image"
-for entry in "${BUILD_DIR}/${FLAGS_install_root_basename}"/*; do
+for entry in "${MNTS_DIR}/${FLAGS_install_root_basename}"/*; do
   if [[ "${entry}" = */usr ]]; then
     continue
   fi
   info "  Removing ${entry##*/}"
-  rm -rf "${entry}"
+  rm -rf -- "${entry}"
 done
 
 EXTENSION_RELOAD_MANAGER=0
-[[ -d ${BUILD_DIR}/${FLAGS_install_root_basename}/usr/lib/systemd ]] && EXTENSION_RELOAD_MANAGER=1
+[[ -d ${MNTS_DIR}/${FLAGS_install_root_basename}/usr/lib/systemd ]] && EXTENSION_RELOAD_MANAGER=1
 
 EXTENSION_RESTART_UNITS=()
-[[ -d ${BUILD_DIR}/${FLAGS_install_root_basename}/usr/lib/tmpfiles.d ]] && EXTENSION_RESTART_UNITS+=( systemd-tmpfiles-setup-again.service )
-[[ -d ${BUILD_DIR}/${FLAGS_install_root_basename}/usr/lib/udev/rules.d ]] && EXTENSION_RESTART_UNITS+=( systemd-udev-trigger.service )
+[[ -d ${MNTS_DIR}/${FLAGS_install_root_basename}/usr/lib/tmpfiles.d ]] && EXTENSION_RESTART_UNITS+=( systemd-tmpfiles-setup-again.service )
+[[ -d ${MNTS_DIR}/${FLAGS_install_root_basename}/usr/lib/udev/rules.d ]] && EXTENSION_RESTART_UNITS+=( systemd-udev-trigger.service )
 
-grep . <<EOF | install -m0644 -D /dev/stdin "${BUILD_DIR}/${FLAGS_install_root_basename}/usr/lib/extension-release.d/extension-release.${SYSEXT_ID}"
+grep . <<EOF | install -m0644 -D /dev/stdin "${MNTS_DIR}/${FLAGS_install_root_basename}/usr/lib/extension-release.d/extension-release.${SYSEXT_ID}"
 ID='flatcar'
 ${VERSION_FIELD_OVERRIDE:-VERSION_ID}=${FLATCAR_VERSION_ID@Q}
 ARCHITECTURE=${ARCH@Q}
@@ -310,19 +301,19 @@ SYSEXT_BUG_REPORT_URL='https://issues.flatcar.org'
 EOF
 
 info "Removing opaque directory markers to always merge all contents"
-find "${BUILD_DIR}/${FLAGS_install_root_basename}" -xdev -type d -exec sh -c 'if [ "$(attr -R -q -g overlay.opaque {} 2>/dev/null)" = y ]; then attr -R -r overlay.opaque {}; fi' \;
+find "${MNTS_DIR}/${FLAGS_install_root_basename}" -xdev -type d -exec sh -c 'if [ "$(attr -R -q -g overlay.opaque {} 2>/dev/null)" = y ]; then attr -R -r overlay.opaque {}; fi' \;
 
 if pkg_use_enabled coreos-base/coreos selinux; then
   # setfiles from version 3.11 requires the passed path to have no symlinks
-  real_install_root=$(realpath "${BUILD_DIR}/${FLAGS_install_root_basename}")
-  real_fs_root=$(realpath "${BUILD_DIR}/fs-root")
+  real_install_root=$(realpath "${MNTS_DIR}/${FLAGS_install_root_basename}")
+  real_fs_root=$(realpath "${MNTS_DIR}/fs-root")
   setfiles -Dv -r "${real_install_root}" -c "${real_fs_root}"/etc/selinux/mcs/policy/policy.* "${real_fs_root}/etc/selinux/mcs/contexts/files/file_contexts" "${real_install_root}/usr"
 fi
 
-umount "${BUILD_DIR}/fs-root"
+umount "${MNTS_DIR}/fs-root"
 
 info "Checking for invalid file ownership"
-invalid_files=$(find "${BUILD_DIR}/${FLAGS_install_root_basename}" -user sdk -or -group sdk)
+invalid_files=$(find "${MNTS_DIR}/${FLAGS_install_root_basename}" -user sdk -or -group sdk)
 if [[ -n "${invalid_files}" ]]; then
   die "Invalid file ownership: ${invalid_files}"
 fi
@@ -354,21 +345,21 @@ TMPDIR="${BUILD_DIR}" systemd-repart \
   --private-key="${SYSEXT_SIGNING_KEY_DIR}/sysexts.key" \
   --certificate="${SYSEXT_SIGNING_KEY_DIR}/sysexts.crt" \
   --make-ddi=sysext \
-  --copy-source="${BUILD_DIR}/${FLAGS_install_root_basename}" \
+  --copy-source="${MNTS_DIR}/${FLAGS_install_root_basename}" \
   "${BUILD_DIR}/${SYSEXT_ID}.raw"
 
-rm -rf "${BUILD_DIR}"/{fs-root,"${FLAGS_install_root_basename}",workdir}
+rm -rf -- "${MNTS_DIR}"/{fs-root,"${FLAGS_install_root_basename}",workdir}
 
 # Generate reports
-mkdir "${BUILD_DIR}/img-rootfs"
+mkdir "${MNTS_DIR}/img-rootfs"
 systemd-dissect --read-only \
   --mount \
   --mkdir \
   --image-policy='root=encrypted+unprotected+absent:usr=encrypted+unprotected+absent' \
   "${BUILD_DIR}/${SYSEXT_ID}.raw" \
-  "${BUILD_DIR}/img-rootfs"
+  "${MNTS_DIR}/img-rootfs"
 
-write_contents "${BUILD_DIR}/img-rootfs" "${BUILD_DIR}/${SYSEXT_ID}_contents.txt"
-write_contents_with_technical_details "${BUILD_DIR}/img-rootfs" "${BUILD_DIR}/${SYSEXT_ID}_contents_wtd.txt"
-write_disk_space_usage_in_paths "${BUILD_DIR}/img-rootfs" "${BUILD_DIR}/${SYSEXT_ID}_disk_usage.txt"
-systemd-dissect --umount --rmdir "${BUILD_DIR}/img-rootfs"
+write_contents "${MNTS_DIR}/img-rootfs" "${BUILD_DIR}/${SYSEXT_ID}_contents.txt"
+write_contents_with_technical_details "${MNTS_DIR}/img-rootfs" "${BUILD_DIR}/${SYSEXT_ID}_contents_wtd.txt"
+write_disk_space_usage_in_paths "${MNTS_DIR}/img-rootfs" "${BUILD_DIR}/${SYSEXT_ID}_disk_usage.txt"
+systemd-dissect --umount --rmdir "${MNTS_DIR}/img-rootfs"

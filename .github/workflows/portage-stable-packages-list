@@ -738,6 +738,7 @@ sys-power/acpid
 
 sys-process/audit
 sys-process/lsof
+sys-process/prll
 sys-process/procps
 sys-process/psmisc
 sys-process/time
