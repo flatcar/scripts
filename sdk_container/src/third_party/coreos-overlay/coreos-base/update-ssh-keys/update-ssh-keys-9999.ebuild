@@ -76,7 +76,7 @@ if [[ ${PV} == 9999 ]]; then
 	EGIT_REPO_URI="https://github.com/flatcar/update-ssh-keys.git"
 	inherit git-r3
 else
-	EGIT_VERSION="896491a6ad5b8d4a53e8eb8191d344f723a718e6" # main
+	EGIT_VERSION="adbe9f509995fd1a8d6c6cf763ed14debcc2637f" # contribution/kah-ja-fix-switch-supp
 	SRC_URI="https://github.com/flatcar/update-ssh-keys/archive/${EGIT_VERSION}.tar.gz -> ${PN}-${EGIT_VERSION}.tar.gz
 		${CARGO_CRATE_URIS}"
 	S="${WORKDIR}/update-ssh-keys-${EGIT_VERSION}"
