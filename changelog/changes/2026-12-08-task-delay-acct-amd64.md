@@ -1,0 +1,1 @@
+- Enabled per-task delay accounting (`CONFIG_TASK_DELAY_ACCT`) in the amd64 kernel, matching arm64. It is off by default at runtime; enable it with the `delayacct` kernel parameter or `sysctl kernel.task_delayacct=1` to get per-task delay statistics, as used by tools such as `iotop`. ([Flatcar#1939](https://github.com/flatcar/Flatcar/issues/1939))
