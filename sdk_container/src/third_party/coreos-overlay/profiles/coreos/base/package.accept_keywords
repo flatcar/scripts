@@ -74,9 +74,6 @@ dev-cpp/azure-security-keyvault-keys
 # Catalyst currently has no stable versions.
 dev-util/catalyst
 
-# Needed to address CVE-2026-12505.
-=net-fs/cifs-utils-7.6-r1
-
 # Needed to address CVE-2025-59777, CVE-2025-62689.
 =net-libs/libmicrohttpd-1.0.5
 
@@ -84,9 +81,6 @@ dev-util/catalyst
 # are generally never stabilised. Thus an unusual form is used to pick up the
 # latest version of the package with the unstable keywords.
 sys-apps/azure-vm-utils
-
-# To address CVE-2026-40553, CVE-2026-40467, CVE-2026-40468.
-=sys-apps/gawk-5.4.1-r1
 
 # Needed for cross fixes.
 =sys-apps/groff-1.25.0
