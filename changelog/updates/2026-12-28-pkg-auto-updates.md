@@ -1,0 +1,8 @@
+- SDK: uv ([0.13.10](TODO))
+- SDK: uv-build ([0.13.10](TODO))
+- base, dev: gcc ([16.2.1_p20261212](https://gcc.gnu.org/gcc-16/changes.html))
+- base, dev: libffi ([3.8.3](https://github.com/libffi/libffi/releases/tag/v3.8.3))
+- base, dev: polkit ([128](TODO))
+- sysext-docker: docker-buildx ([0.39.1](https://github.com/docker/buildx/releases/tag/v0.39.1))
+- sysext-python: charset-normalizer ([3.5.3](https://github.com/jawah/charset_normalizer/releases/tag/3.5.3))
+- sysext-python: packaging ([26.4](TODO))
