@@ -1,0 +1,1 @@
+- base, dev: lz4 ([1.12.0](https://github.com/lz4/lz4/releases/tag/v1.12.0))
