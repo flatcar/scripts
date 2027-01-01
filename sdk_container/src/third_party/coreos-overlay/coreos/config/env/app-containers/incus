@@ -1,0 +1,22 @@
+cros_post_src_install_service_env() {
+	# 90incus does not make it into the sysext, so the upstream service would
+	# fail. There seems no point in using tmpfiles.d for this, so just set the
+	# variables directly. We can't use a normal patch because the service comes
+	# from FILESDIR. Also, this lets us reuse the contents of 90incus.
+	patch "${ED}/$(systemd_get_systemunitdir)/incus.service" <<-EOF || die
+	--- a/incus.service
+	+++ b/incus.service
+	@@ -9,7 +9,7 @@ ExecStartPost=/usr/sbin/incusd waitready --timeout=600
+	 ExecStartPre=/bin/mkdir -p /var/log/incus
+	 ExecStartPre=/bin/chown -R root:incus-admin /var/log/incus
+	 KillMode=process
+	-EnvironmentFile=/etc/env.d/90incus
+	+Environment=$(tr "\n" " " < "${ED}"/etc/env.d/90incus)
+	 PermissionsStartOnly=true
+	 TimeoutStartSec=600s
+	 TimeoutStopSec=30s
+	EOF
+
+	# There is no need to install this now.
+	rm -v "${ED}"/etc/env.d/90incus || die
+}
