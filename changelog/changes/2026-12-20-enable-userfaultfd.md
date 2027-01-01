@@ -1,0 +1,1 @@
+- Enabled the `userfaultfd` system call (`CONFIG_USERFAULTFD`) in the kernel. VMMs such as Cloud Hypervisor and Firecracker use it to restore VM snapshot memory on demand. ([flatcar/scripts#4463](https://github.com/flatcar/scripts/pull/4463))
