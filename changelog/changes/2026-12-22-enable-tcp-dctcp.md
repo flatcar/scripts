@@ -1,0 +1,1 @@
+- Enabled the DCTCP TCP congestion control as a module (`CONFIG_TCP_CONG_DCTCP=m`). In data centre networks whose switches mark ECN it can be selected per route, for example `ip route replace 192.0.2.0/24 dev eth1 congctl dctcp features ecn`.
