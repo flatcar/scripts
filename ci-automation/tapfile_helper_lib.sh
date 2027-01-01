@@ -15,7 +15,8 @@
 #   tap_generate_report - generate a merged test report
 
 
-TAPFILE_HELPER_DBNAME="results.sqlite3"
+# One database per TEST_RUN_SUFFIX: reports cover every vendor in it.
+TAPFILE_HELPER_DBNAME="results${TEST_RUN_SUFFIX:-}.sqlite3"
 
 # wrapper around sqlite3 w/ retries if DB is locked
 function __sqlite3_wrapper() {

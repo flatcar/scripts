@@ -34,8 +34,8 @@ ore --config-file "${config_file}" openstack gc --duration 1s
 
 # Upload the image on OpenStack dev instance.
 IMAGE_ID=$(ore openstack create-image \
-  --name=flatcar-"${CIA_VERNUM}" \
-  --file="https://${BUILDCACHE_SERVER}/images/${CIA_ARCH}/${CIA_VERNUM}/${OPENSTACK_IMAGE_NAME}" \
+  --name=flatcar-"${CIA_VERNUM}${TEST_RUN_SUFFIX:-}" \
+  --file="https://${BUILDCACHE_SERVER}/${IMAGES_BUILDCACHE_DIR}/${CIA_ARCH}/${CIA_VERNUM}/${OPENSTACK_IMAGE_NAME}" \
   --config-file="${config_file}"
 )
 
