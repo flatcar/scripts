@@ -1,0 +1,1 @@
+- Enabled XFRM virtual interfaces (`CONFIG_XFRM_INTERFACE`) in the kernel as a module, so route-based IPsec setups such as strongSwan or libreswan with `if_id` can create `xfrm` interfaces. ([Flatcar#2536](https://github.com/flatcar/Flatcar/issues/2536))
